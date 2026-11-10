@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: datapilot-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: datapilot
+      POSTGRES_PASSWORD: local_dev_password
+      POSTGRES_DB: datapilot
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U datapilot -d datapilot
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  analytics-db:
+    image: postgres:17
+    container_name: datapilot-analytics
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: analytics_admin
+      POSTGRES_PASSWORD: analytics_dev_password
+      POSTGRES_DB: company_analytics
+    ports:
+      - "5433:5432"
+    volumes:
+      - analytics_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
+  analytics_data:
