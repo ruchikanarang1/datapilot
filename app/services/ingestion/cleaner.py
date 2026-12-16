@@ -13,7 +13,22 @@ from app.schemas.ingestion import (
     RedactedColumnProfile,
     SheetProfile,
 )
+from app.services.ingestion.business_validator import validate_dataframe_business_rules
+from app.services.ingestion.entity_resolution import resolve_duplicates
 from app.services.ingestion.excel_parser import ParsedSheet
+from app.services.ingestion.operators import (
+    ProvenanceLog,
+    TransformationRecord,
+    ValidationStatus,
+    infer_preferred_separator,
+    normalize_boolean,
+    normalize_categorical,
+    normalize_currency_code,
+    normalize_identifier,
+    parse_discount,
+    parse_period_or_date,
+    parse_weight_measurement,
+)
 from app.services.ingestion.pii_guard import (
     detect_pii_category,
     infer_format_mask,
@@ -324,39 +339,237 @@ def _detect_functional_dependencies(
     return deps
 
 
+def _detect_categorical_domain(col_name: str) -> str | None:
+    if col_name in ("country", "country_code", "market_country"):
+        return "country"
+    if col_name in ("city", "city_name"):
+        return "city"
+    if col_name in ("channel", "sales_channel", "marketing_channel"):
+        return "channel"
+    if col_name in ("status", "order_status", "resolution", "return_status"):
+        return "status"
+    if col_name in ("category", "product_category", "market", "segment", "customer_segment"):
+        return "category"
+    return None
+
+
+def _is_identifier_col(col_name: str) -> bool:
+    return (
+        col_name.endswith(("_id", "_sku", "_code", "_ref"))
+        or col_name in ("sku", "sku_product", "order_id", "customer_id", "product_id")
+    )
+
+
+def _is_boolean_col(col_name: str, values: list[Any]) -> bool:
+    if col_name in ("active", "is_active", "is_paid", "enabled"):
+        return True
+    non_null = [v for v in values if v is not None]
+    if not non_null:
+        return False
+    hits = sum(1 for v in non_null if _try_parse_bool(v) is not None)
+    return (hits / len(non_null)) >= _COERCION_THRESHOLD
+
+
 def clean_and_profile_sheet(
     sheet: ParsedSheet,
 ) -> tuple[pl.DataFrame, SheetProfile, dict[str, str]]:
-    """Clean a ParsedSheet deterministically and emit a Zero-PII SheetProfile.
-
-    Returns (cleaned_dataframe, redacted_profile, column_sql_types).
-    """
+    """Clean a ParsedSheet deterministically (Raw -> Standardized -> Validated) and emit a Zero-PII SheetProfile."""
     seen_names: set[str] = set()
     clean_names = [sanitize_identifier(h, seen_names) for h in sheet.headers]
 
-    # Normalize cell values column-wise
     col_data: dict[str, list[Any]] = {}
     col_types: dict[str, str] = {}
     col_notes: dict[str, list[str]] = {}
+    provenance = ProvenanceLog()
+    operator_warnings: list[str] = []
 
-    for idx, (orig_name, col_name) in enumerate(zip(sheet.headers, clean_names)):
-        raw_vals = [_normalize_cell(row[idx] if idx < len(row) else None) for row in sheet.rows]
+    raw_columns: dict[str, list[Any]] = {
+        col_name: [_normalize_cell(row[idx] if idx < len(row) else None) for row in sheet.rows]
+        for idx, col_name in enumerate(clean_names)
+    }
+
+    for col_name in clean_names:
+        raw_vals = raw_columns[col_name]
+
+        # 1. Identifier normalization (preserves leading zeros & canonical separator)
+        if _is_identifier_col(col_name):
+            pref_sep = infer_preferred_separator(raw_vals)
+            out_vals: list[Any] = []
+            norm_count = 0
+            for r_idx, v in enumerate(raw_vals):
+                canon, status, rule = normalize_identifier(v, preferred_separator=pref_sep)
+                out_vals.append(canon)
+                if status == ValidationStatus.AUTO_NORMALIZED:
+                    norm_count += 1
+                    provenance.add(
+                        TransformationRecord(
+                            sheet_name=sheet.sheet_name,
+                            column_name=col_name,
+                            row_index=r_idx,
+                            original_value=v,
+                            standardized_value=canon,
+                            rule_applied=rule,
+                            status=status,
+                        )
+                    )
+            col_data[col_name] = out_vals
+            col_types[col_name] = "TEXT"
+            col_notes[col_name] = [f"identifier_normalized_{norm_count}_cells"] if norm_count else []
+            continue
+
+        # 2. Currency normalization
+        if col_name in ("currency", "curr", "refund_currency", "order_currency"):
+            out_vals = []
+            ambig = 0
+            for r_idx, v in enumerate(raw_vals):
+                canon, status, rule = normalize_currency_code(v)
+                out_vals.append(canon)
+                if status == ValidationStatus.REQUIRES_REVIEW:
+                    ambig += 1
+                    provenance.add(
+                        TransformationRecord(
+                            sheet_name=sheet.sheet_name,
+                            column_name=col_name,
+                            row_index=r_idx,
+                            original_value=v,
+                            standardized_value=canon,
+                            rule_applied=rule,
+                            status=status,
+                            requires_review=True,
+                        )
+                    )
+            if ambig:
+                operator_warnings.append(f"Column '{col_name}' has {ambig} ambiguous currency value(s) (e.g. 'Rs') requiring review.")
+            col_data[col_name] = out_vals
+            col_types[col_name] = "TEXT"
+            col_notes[col_name] = ["currency_iso_normalized"]
+            continue
+
+        # 3. Discount / percentage ratio normalization
+        if col_name in ("discount", "discount_pct", "discount_rate"):
+            out_vals = []
+            ambig = 0
+            for r_idx, v in enumerate(raw_vals):
+                ratio, status, rule = parse_discount(v)
+                out_vals.append(ratio)
+                if status in (ValidationStatus.REQUIRES_REVIEW, ValidationStatus.INVALID):
+                    ambig += 1
+                    provenance.add(
+                        TransformationRecord(
+                            sheet_name=sheet.sheet_name,
+                            column_name=col_name,
+                            row_index=r_idx,
+                            original_value=v,
+                            standardized_value=ratio,
+                            rule_applied=rule,
+                            status=status,
+                            requires_review=True,
+                        )
+                    )
+            if ambig:
+                operator_warnings.append(f"Column '{col_name}' has {ambig} ambiguous/out-of-range discount value(s).")
+            col_data[col_name] = out_vals
+            col_types[col_name] = "NUMERIC(18, 4)"
+            col_notes[col_name] = ["discount_ratio_normalized"]
+            continue
+
+        # 4. Measurement weight + unit reconciliation
+        if col_name in ("weight", "product_weight"):
+            unit_col_vals = raw_columns.get("weight_unit") or [None] * len(raw_vals)
+            out_vals = []
+            conflicts = 0
+            for r_idx, (v, u) in enumerate(zip(raw_vals, unit_col_vals)):
+                kg_val, _, status, rule = parse_weight_measurement(v, u)
+                out_vals.append(kg_val)
+                if v is not None and (str(v) != str(kg_val) or status != ValidationStatus.VALID):
+                    provenance.record(col_name, r_idx, v, kg_val, status, rule)
+                if status == ValidationStatus.REQUIRES_REVIEW:
+                    conflicts += 1
+            if conflicts:
+                operator_warnings.append(f"Column '{col_name}' has {conflicts} unit conflict(s) requiring review.")
+            col_data[col_name] = out_vals
+            col_types[col_name] = "NUMERIC(18, 4)"
+            col_notes[col_name] = ["weight_converted_to_kg"]
+            continue
+
+        # 5. Strict Boolean normalization (Active/Yes/No/1.0 -> True/False, never 1.0/0.0)
+        if _is_boolean_col(col_name, raw_vals):
+            out_vals = []
+            unknowns = 0
+            for r_idx, v in enumerate(raw_vals):
+                b_val, status, rule = normalize_boolean(v)
+                out_vals.append(b_val)
+                if v is not None and (str(v) != str(b_val) or status != ValidationStatus.VALID):
+                    provenance.record(col_name, r_idx, v, b_val, status, rule)
+                if status == ValidationStatus.REQUIRES_REVIEW:
+                    unknowns += 1
+            if unknowns:
+                operator_warnings.append(f"Boolean column '{col_name}' has {unknowns} unknown token(s) retained as NULL.")
+            col_data[col_name] = out_vals
+            col_types[col_name] = "BOOLEAN"
+            col_notes[col_name] = ["boolean_normalized"]
+            continue
+
+        # 6. Monthly / reporting period normalization
+        if col_name in ("month", "period", "reporting_month"):
+            out_vals = []
+            for r_idx, v in enumerate(raw_vals):
+                dt, _, status, rule = parse_period_or_date(v)
+                out_vals.append(dt)
+                if v is not None and (str(v) != str(dt) or status != ValidationStatus.VALID):
+                    provenance.record(col_name, r_idx, v, dt, status, rule)
+            col_data[col_name] = out_vals
+            col_types[col_name] = "DATE"
+            col_notes[col_name] = ["monthly_period_normalized_to_month_start"]
+            continue
+
+        # 7. Categorical dictionary normalization
+        cat_domain = _detect_categorical_domain(col_name)
+        if cat_domain is not None:
+            out_vals = []
+            for r_idx, v in enumerate(raw_vals):
+                canon, status, rule = normalize_categorical(v, domain=cat_domain)
+                out_vals.append(canon)
+                if v is not None and (str(v) != str(canon) or status != ValidationStatus.VALID):
+                    provenance.record(col_name, r_idx, v, canon, status, rule)
+            col_data[col_name] = out_vals
+            col_types[col_name] = "TEXT"
+            col_notes[col_name] = [f"categorical_{cat_domain}_normalized"]
+            continue
+
+        # 8. General deterministic coercion (Temporal / Numeric / Text)
         coerced_vals, sql_type, notes = _coerce_column(col_name, raw_vals)
+        for r_idx, (rv, cv) in enumerate(zip(raw_vals, coerced_vals)):
+            if rv is not None and str(rv) != str(cv):
+                provenance.record(col_name, r_idx, rv, cv, ValidationStatus.AUTO_NORMALIZED, f"coerced_{sql_type.lower()}")
         col_data[col_name] = coerced_vals
         col_types[col_name] = sql_type
         col_notes[col_name] = notes
 
     df = pl.DataFrame(col_data, strict=False)
 
-    # Drop completely empty rows & exact duplicates
-    before_dedup = df.height
-    df = df.unique(maintain_order=True)
-    duplicates_removed = before_dedup - df.height
+    # Milestone 2: Two-stage duplicate & entity resolution (only use near-unique key, never repeating FK)
+    biz_key = next(
+        (
+            c
+            for c in clean_names
+            if _is_identifier_col(c) and df[c].drop_nulls().n_unique() >= max(1, int(df.height * 0.9))
+        ),
+        None,
+    )
+    dup_result = resolve_duplicates(df, business_key=biz_key)
+    df = dup_result.dataframe
+    duplicates_removed = dup_result.exact_duplicates_removed
+    operator_warnings.extend(dup_result.warnings)
+
+    # Milestone 3: Business-rule validation (Financial, Marketing, Geo)
+    biz_val = validate_dataframe_business_rules(df, sheet.sheet_name)
+    operator_warnings.extend(biz_val.warnings)
 
     total_rows = df.height
     column_profiles: list[RedactedColumnProfile] = []
     candidate_keys: list[str] = []
-    warnings: list[str] = []
+    warnings: list[str] = list(dict.fromkeys(operator_warnings))
 
     for orig_name, col_name in zip(sheet.headers, clean_names):
         series = df[col_name]
@@ -422,5 +635,6 @@ def clean_and_profile_sheet(
         candidate_keys=candidate_keys,
         functional_dependencies=func_deps,
         warnings=warnings,
+        provenance_summary=provenance.summary(),
     )
     return df, profile, col_types

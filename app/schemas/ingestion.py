@@ -95,6 +95,7 @@ class SheetProfile(BaseModel):
     candidate_keys: list[str] = Field(default_factory=list)
     functional_dependencies: list[FunctionalDependency] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    provenance_summary: dict[str, Any] = Field(default_factory=dict)
 
 
 class ColumnSemanticTag(BaseModel):
@@ -218,6 +219,7 @@ class ETLReport(BaseModel):
     blueprint: SchemaBlueprint | None = None
     critic_verdict: CriticVerdict | None = None
     profiling_summary: dict[str, Any] | None = None
+    cleaning_plan_summary: dict[str, Any] | None = None
     human_report: list[str] = Field(default_factory=list)
     pause_reason: str | None = None
     error: str | None = None

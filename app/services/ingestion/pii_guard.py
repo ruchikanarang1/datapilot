@@ -47,10 +47,9 @@ def detect_pii_category(
     if not non_empty:
         return PIICategory.NONE
 
-    sample = non_empty[:50]
     for category, pattern in _VALUE_PATTERNS:
-        matches = sum(1 for val in sample if pattern.match(val))
-        if matches / len(sample) >= 0.6:
+        matches = sum(1 for val in non_empty if pattern.match(val))
+        if matches / len(non_empty) >= 0.6:
             return category
 
     return PIICategory.NONE

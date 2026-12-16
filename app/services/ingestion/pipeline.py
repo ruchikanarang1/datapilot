@@ -11,6 +11,7 @@ import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.agents.cleaning_planner import run_cleaning_planner
 from app.agents.ingestion_graph import (
     build_deterministic_fallback_blueprint,
     ingestion_graph,
@@ -26,9 +27,10 @@ from app.schemas.ingestion import (
     SheetProfile,
     TablePreview,
 )
-from app.services.ingestion.cleaner import clean_and_profile_sheet
+from app.services.ingestion.evidence_profiler import build_batch_evidence_profile
 from app.services.ingestion.excel_parser import ParsedSheet, parse_uploaded_file
 from app.services.ingestion.normalizer import PreparedTable, prepare_tables
+from app.services.ingestion.plan_executor import execute_cleaning_plan
 from app.services.ingestion.postgres_loader import load_prepared_tables
 from app.services.profiling.policy import ProfilingPolicy
 from app.services.profiling.profiler import profile_database
@@ -248,15 +250,45 @@ async def run_ingestion_pipeline(
 
         report.sheets_processed = len(parsed_sheets)
 
-        # Stage 2: Deterministic Cleaning, Profiling & Zero-PII Airgap
+        # Stage 2: Evidence Profiling -> AI CleaningPlan -> OperatorRegistry Validated Execution
         report.status = ETLJobStatus.CLEANING
-        _emit(report, "cleaning", "Cleaning values, inferring SQL types, and masking PII...")
+        _emit(report, "cleaning", "Building Zero-PII evidence profile and generating CleaningPlan...")
+        evidence = build_batch_evidence_profile(parsed_sheets)
+        _emit(
+            report,
+            "cleaning",
+            f"Profiled {len(evidence.sheets)} sheet(s) and {len(evidence.cross_sheet_overlaps)} cross-sheet overlap(s).",
+            cross_sheet_overlaps=len(evidence.cross_sheet_overlaps),
+        )
+
+        plan = await run_cleaning_planner(evidence, parsed_sheets, use_llm=use_llm)
+        report.cleaning_plan_summary = {
+            "profile_version": plan.profile_version,
+            "plan_version": plan.plan_version,
+            "planner_model": plan.planner_model,
+            "investigation_iteration": plan.investigation_iteration,
+            "validation_passed": plan.validation_passed,
+            "column_decisions": len(plan.column_decisions),
+            "table_decisions": len(plan.table_decisions),
+            "cross_table_rules": len(plan.cross_table_rules),
+        }
+        _emit(
+            report,
+            "cleaning",
+            f"Validated CleaningPlan ({plan.planner_model}, {len(plan.column_decisions)} column decisions, {len(plan.cross_table_rules)} cross-table rules).",
+        )
+
+        raw_dfs, raw_profiles, col_types_by_sheet, provenance_by_sheet, post_warnings = (
+            execute_cleaning_plan(parsed_sheets, evidence, plan)
+        )
+        sheet_by_id = {s.sheet_id: s for s in parsed_sheets}
         dataframes: dict[str, pl.DataFrame] = {}
         profiles: list[SheetProfile] = []
         diffs: list[SheetDiff] = []
 
-        for sheet in parsed_sheets:
-            df, profile, col_types = clean_and_profile_sheet(sheet)
+        for profile in raw_profiles:
+            sheet = sheet_by_id[profile.sheet_id]
+            df = raw_dfs[profile.sheet_id]
             if df.height == 0:
                 report.warnings.append(f"Skipped empty sheet '{sheet.sheet_name}' after cleaning.")
                 continue
@@ -287,10 +319,15 @@ async def run_ingestion_pipeline(
                 "cleaning",
                 f"Cleaned '{sheet.sheet_name}': {profile.row_count} unique rows ({profile.duplicate_rows_removed} duplicates removed), {len(pii_cols)} PII column(s) masked, {len(profile.functional_dependencies)} entity dependency group(s) found",
                 sheet=sheet.sheet_name,
-                types=col_types,
+                types=col_types_by_sheet.get(sheet.sheet_id, {}),
                 pii_masked=pii_cols,
                 candidate_keys=profile.candidate_keys,
+                provenance=profile.provenance_summary,
             )
+
+        for w in post_warnings:
+            if w not in report.warnings:
+                report.warnings.append(w)
 
         report.sheet_profiles = profiles
         report.sheet_diffs = diffs
