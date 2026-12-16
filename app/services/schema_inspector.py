@@ -1,11 +1,17 @@
 from sqlalchemy import inspect
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.engine import analytics_engine
 
 
-async def inspect_database():
+async def inspect_database(
+    engine: AsyncEngine | None = None,
+    allowed_schemas: tuple[str, ...] | list[str] = ("public",),
+):
+    target_engine = engine or analytics_engine
+    schema_allowlist = tuple(allowed_schemas)
 
-    async with analytics_engine.connect() as connection:
+    async with target_engine.connect() as connection:
 
         def extract_schema(sync_connection):
 
@@ -17,7 +23,7 @@ async def inspect_database():
 
             for schema_name in schemas:
 
-                if schema_name not in ("public",):
+                if schema_allowlist and schema_name not in schema_allowlist:
                     continue
 
                 tables = inspector.get_table_names(

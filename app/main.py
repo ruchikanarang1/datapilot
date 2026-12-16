@@ -5,13 +5,22 @@ from uuid import uuid4
 import structlog
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from sqlalchemy import text
 
+from app.api.auth import router as auth_router
+from app.api.chat import router as chat_router
+from app.api.connections import router as connections_router
+from app.api.dashboards import router as dashboards_router
+from app.api.ingestion import router as ingestion_router
 from app.core.config import settings
 from app.core.logging import configure_logging
-from app.db.engine import engine
+from app.db.engine import app_engine as engine
+from app.db.engine import analytics_engine, analytics_reader_engine
+from app.services.connections import connection_registry
+from app.services.copilot.telemetry import configure_telemetry, flush_langfuse
 
 
 configure_logging(settings.LOG_LEVEL)
@@ -23,17 +32,23 @@ logger = structlog.get_logger(__name__)
 async def lifespan(app: FastAPI):
 
     logger.info("application_starting")
+    configure_telemetry()
 
-    # Verify database connectivity
-    async with engine.connect() as connection:
-
-        await connection.execute(text("SELECT 1"))
-
-    logger.info("database_connected")
+    # Verify database connectivity (warn instead of crashing so external DB connections still work)
+    try:
+        async with engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+        logger.info("database_connected")
+    except Exception as exc:
+        logger.warning("default_database_unavailable_at_startup", error=str(exc))
 
     yield
 
     await engine.dispose()
+    await analytics_engine.dispose()
+    await analytics_reader_engine.dispose()
+    await connection_registry.dispose_all()
+    flush_langfuse()
 
     logger.info("application_shutdown")
 
@@ -48,6 +63,20 @@ app = FastAPI(
 
     lifespan=lifespan,
 )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router)
+app.include_router(chat_router)
+app.include_router(connections_router)
+app.include_router(ingestion_router)
+app.include_router(dashboards_router)
 
 
 @app.middleware("http")
