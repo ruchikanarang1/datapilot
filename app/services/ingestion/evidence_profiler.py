@@ -4,9 +4,11 @@ import re
 from collections import Counter
 from datetime import date, datetime
 from itertools import combinations
-from typing import Any
+from typing import Any, Sequence
 
 import polars as pl
+
+from app.schemas.canonical_table import TabularSource
 
 from app.schemas.cleaning_plan import (
     BatchEvidenceProfile,
@@ -23,7 +25,6 @@ from app.schemas.cleaning_plan import (
 )
 from app.schemas.ingestion import PIICategory
 from app.services.ingestion.cleaner import sanitize_identifier
-from app.services.ingestion.excel_parser import ParsedSheet
 from app.services.ingestion.pii_guard import detect_pii_category
 
 _NULL_TOKENS = frozenset(
@@ -219,7 +220,7 @@ def _detect_contradictions(
     return flags
 
 
-def profile_sheet_evidence(sheet: ParsedSheet) -> SheetEvidenceProfile:
+def profile_sheet_evidence(sheet: TabularSource) -> SheetEvidenceProfile:
     """Pass 1: Build an immutable, domain-agnostic Zero-PII SheetEvidenceProfile."""
     seen_names: set[str] = set()
     clean_names = [sanitize_identifier(h, seen_names) for h in sheet.headers]
@@ -244,7 +245,16 @@ def profile_sheet_evidence(sheet: ParsedSheet) -> SheetEvidenceProfile:
         distinct_strs = list(dict.fromkeys(str(v) for v in non_null))
         distinct_count = len(distinct_strs)
         cardinality_ratio = round(distinct_count / total_rows, 4) if total_rows else 0.0
-        is_candidate_key = total_rows > 0 and null_count == 0 and distinct_count == total_rows
+        is_json_blob = any(
+            isinstance(v, str) and (
+                (v.strip().startswith("[") and v.strip().endswith("]"))
+                or (v.strip().startswith("{") and v.strip().endswith("}"))
+            )
+            for v in non_null[:10]
+        )
+        is_candidate_key = (
+            total_rows > 0 and null_count == 0 and distinct_count == total_rows and not is_json_blob
+        )
         if is_candidate_key:
             candidate_keys.append(col_name)
 
@@ -454,7 +464,7 @@ def profile_sheet_evidence(sheet: ParsedSheet) -> SheetEvidenceProfile:
     )
 
 
-def build_batch_evidence_profile(sheets: list[ParsedSheet]) -> BatchEvidenceProfile:
+def build_batch_evidence_profile(sheets: Sequence[TabularSource]) -> BatchEvidenceProfile:
     """Profile all sheets and classify cross-sheet overlaps (fk_candidate vs shared_category)."""
     sheet_profiles = [profile_sheet_evidence(s) for s in sheets]
     overlaps: list[CrossSheetOverlapEvidence] = []

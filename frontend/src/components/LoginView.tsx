@@ -108,8 +108,8 @@ export function LoginView({ onLogin }: LoginViewProps) {
             {submitting
               ? "Please wait..."
               : mode === "login"
-              ? "Sign In"
-              : "Create Account"}{" "}
+                ? "Sign In"
+                : "Create Account"}{" "}
             <ArrowRight size={16} />
           </button>
         </form>

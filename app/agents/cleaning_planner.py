@@ -21,6 +21,8 @@ from app.schemas.cleaning_plan import (
     SheetEvidenceProfile,
     TableCleaningDecision,
 )
+from app.schemas.relationship_graph import CanonicalRelationshipGraph, ValidationStatusGraph
+from app.schemas.semantic_understanding import BatchSemanticUnderstanding
 from app.services.ingestion.cleaner import sanitize_identifier
 from app.services.ingestion.evidence_profiler import _scrub_inline_pii
 from app.services.ingestion.excel_parser import ParsedSheet
@@ -212,13 +214,14 @@ def _decide_column_from_evidence(
         )
 
     # 3. Percentage / ratio
-    if ratios.get("percentage_token", 0.0) >= 0.25:
+    pct_ratio = max(ratios.get("percent_suffix", 0.0), ratios.get("percentage_token", 0.0))
+    if pct_ratio >= 0.25:
         return ColumnCleaningDecision(
             sheet_id=sheet.sheet_id,
             column_name=col.column_name,
             semantic_role=SemanticRole.RATIO_OR_PERCENTAGE,
             inferred_meaning="Ratio or percentage values detected from '%' suffix pattern.",
-            supporting_evidence=[f"percentage_token={ratios['percentage_token']}"],
+            supporting_evidence=[f"percent_suffix={pct_ratio}"],
             confidence=0.85,
             selected_operator="parse_ratio_or_percentage",
             parameters={"whole_number_is_percent": False},
@@ -242,7 +245,7 @@ def _decide_column_from_evidence(
     # 5. Temporal date or period
     temporal_ratio = max(
         ratios.get("native_temporal", 0.0),
-        ratios.get("temporal_iso_date", 0.0),
+        ratios.get("temporal_iso", 0.0),
         ratios.get("temporal_slash_date", 0.0),
         ratios.get("temporal_text_month_date", 0.0),
     )
@@ -351,28 +354,70 @@ def _decide_column_from_evidence(
     )
 
 
-def build_evidence_driven_fallback_plan(evidence: BatchEvidenceProfile) -> CleaningPlan:
-    """Construct a valid CleaningPlan directly from measured BatchEvidenceProfile (zero hardcoded names)."""
+def build_evidence_driven_fallback_plan(
+    evidence: BatchEvidenceProfile,
+    semantic_context: BatchSemanticUnderstanding | None = None,
+    relationship_graph: CanonicalRelationshipGraph | None = None,
+) -> CleaningPlan:
+    """Construct a valid CleaningPlan from BatchEvidenceProfile and optional SemanticUnderstanding."""
     col_decisions: list[ColumnCleaningDecision] = []
     table_decisions: list[TableCleaningDecision] = []
     cross_rules: list[CrossTableRule] = []
+    sem_tables = {t.sheet_id: t for t in semantic_context.tables} if semantic_context else {}
 
     for sheet in evidence.sheets:
+        t_sem = sem_tables.get(sheet.sheet_id)
+        c_sem_map = {c.column_name: c for c in t_sem.columns} if t_sem else {}
         for col in sheet.columns:
-            col_decisions.append(
-                _decide_column_from_evidence(sheet, col, all_columns=sheet.columns)
-            )
+            dec = _decide_column_from_evidence(sheet, col, all_columns=sheet.columns)
+            c_sem = c_sem_map.get(col.column_name)
+            if c_sem is not None and c_sem.inference.unresolved and not dec.abstain_or_review:
+                dec.abstain_or_review = True
+                dec.review_reason = c_sem.inference.abstention_reason or "Semantic understanding unresolved."
+            col_decisions.append(dec)
 
-        # Infer grain from measured candidate keys or composite keys (never "first identifier column")
-        if sheet.candidate_keys:
-            bk = [sheet.candidate_keys[0]]
-            grain = f"One row per {bk[0]}"
+        # Select business key from non-PII, non-measure candidate keys (or composite keys)
+        col_dec_for_sheet = {
+            d.column_name: d for d in col_decisions if d.sheet_id == sheet.sheet_id
+        }
+        col_ev_for_sheet = {c.column_name: c for c in sheet.columns}
+        eligible_keys: list[tuple[int, str]] = []
+        for ck in sheet.candidate_keys:
+            cev = col_ev_for_sheet.get(ck)
+            cdec = col_dec_for_sheet.get(ck)
+            if cev and cev.is_pii:
+                continue
+            if cdec and cdec.semantic_role in (
+                SemanticRole.MONETARY_AMOUNT,
+                SemanticRole.NUMERIC_MEASURE,
+                SemanticRole.RATIO_OR_PERCENTAGE,
+                SemanticRole.TEMPORAL_DATE,
+                SemanticRole.FREE_TEXT,
+            ):
+                continue
+            score = 2 if (cdec and cdec.semantic_role == SemanticRole.IDENTIFIER) else 1
+            eligible_keys.append((score, ck))
+
+        eligible_keys.sort(key=lambda item: -item[0])
+        if t_sem is not None and t_sem.inference.unresolved:
+            bk = []
+            grain = "unresolved"
+        elif t_sem is not None and t_sem.primary_grain.key_columns:
+            bk = list(t_sem.primary_grain.key_columns)
+            grain = t_sem.primary_grain.grain_description
+        elif eligible_keys:
+            bk = [eligible_keys[0][1]]
+            if len(eligible_keys) > 1:
+                all_k = [k for _, k in eligible_keys]
+                grain = f"One row per {bk[0]} (ambiguous candidate keys: {all_k} — requires domain confirmation)"
+            else:
+                grain = f"One row per {bk[0]}"
         elif sheet.composite_candidate_keys:
             bk = sheet.composite_candidate_keys[0].columns
             grain = f"One row per ({', '.join(bk)})"
         else:
             bk = []
-            grain = f"Row-level grain (no unique key detected in {sheet.sheet_name})"
+            grain = f"Row-level grain (no reliable business key detected in {sheet.sheet_name})"
 
         table_decisions.append(
             TableCleaningDecision(
@@ -384,22 +429,37 @@ def build_evidence_driven_fallback_plan(evidence: BatchEvidenceProfile) -> Clean
             )
         )
 
-    for ov in evidence.cross_sheet_overlaps:
-        if ov.likely_relationship_kind == "fk_candidate" and ov.evidence_confidence >= 0.70:
-            cross_rules.append(
-                CrossTableRule(
-                    rule_type=CrossTableRuleType.FK_REFERENCE,
-                    source_sheet=ov.source_sheet,
-                    source_columns=[ov.source_column],
-                    target_sheet=ov.target_sheet,
-                    target_columns=[ov.target_column],
-                    expression_hint=(
-                        f"Overlap={ov.overlap_ratio}, target_unique={ov.target_is_unique}, "
-                        f"signals={ov.relationship_signals}"
-                    ),
-                    confidence=ov.evidence_confidence,
+    if relationship_graph is not None:
+        for edge in relationship_graph.edges:
+            if edge.validation_status == ValidationStatusGraph.VALIDATED and edge.safe_for_downstream:
+                cross_rules.append(
+                    CrossTableRule(
+                        rule_type=CrossTableRuleType.FK_REFERENCE,
+                        source_sheet=edge.source_sheet,
+                        source_columns=edge.source_columns,
+                        target_sheet=edge.target_sheet,
+                        target_columns=edge.target_columns,
+                        expression_hint="; ".join(edge.evidence[:3]),
+                        confidence=edge.confidence,
+                    )
                 )
-            )
+    else:
+        for ov in evidence.cross_sheet_overlaps:
+            if ov.likely_relationship_kind == "fk_candidate" and ov.evidence_confidence >= 0.70:
+                cross_rules.append(
+                    CrossTableRule(
+                        rule_type=CrossTableRuleType.FK_REFERENCE,
+                        source_sheet=ov.source_sheet,
+                        source_columns=[ov.source_column],
+                        target_sheet=ov.target_sheet,
+                        target_columns=[ov.target_column],
+                        expression_hint=(
+                            f"Overlap={ov.overlap_ratio}, target_unique={ov.target_is_unique}, "
+                            f"signals={ov.relationship_signals}"
+                        ),
+                        confidence=ov.evidence_confidence,
+                    )
+                )
 
     plan = CleaningPlan(
         profile_version=evidence.profile_version,
@@ -419,12 +479,18 @@ async def run_cleaning_planner(
     evidence: BatchEvidenceProfile,
     sheets: list[ParsedSheet],
     *,
+    semantic_context: BatchSemanticUnderstanding | None = None,
+    relationship_graph: CanonicalRelationshipGraph | None = None,
     use_llm: bool = True,
     max_iterations: int = 2,
 ) -> CleaningPlan:
     """Run AI Cleaning Planner with bounded investigation loop & OperatorRegistry validation."""
     if not use_llm:
-        return build_evidence_driven_fallback_plan(evidence)
+        return build_evidence_driven_fallback_plan(
+            evidence,
+            semantic_context=semantic_context,
+            relationship_graph=relationship_graph,
+        )
 
     sheets_by_id = {s.sheet_id: s for s in sheets}
     operator_catalog = default_operator_registry.describe_for_planner()
@@ -457,6 +523,8 @@ async def run_cleaning_planner(
             "iteration": iteration,
             "profile_version": evidence.profile_version,
             "operator_catalog": operator_catalog,
+            "semantic_understanding": semantic_context.model_dump(mode="json") if semantic_context else None,
+            "relationship_graph": relationship_graph.model_dump(mode="json") if relationship_graph else None,
             "evidence_profile": evidence_payload,
             "investigation_findings": investigation_history,
             "previous_validation_errors": validation_feedback,
@@ -496,4 +564,8 @@ async def run_cleaning_planner(
             break
 
     logger.info("cleaning_planner_using_evidence_fallback")
-    return build_evidence_driven_fallback_plan(evidence)
+    return build_evidence_driven_fallback_plan(
+        evidence,
+        semantic_context=semantic_context,
+        relationship_graph=relationship_graph,
+    )

@@ -157,9 +157,17 @@ async def _run_select(
     *,
     engine: AsyncEngine,
     dialect: str,
+    target_schema: str | None = None,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     safe_sql = _validate_read_only_sql(query, dialect)
-    async with engine.connect() as conn:
+    async with engine.begin() as conn:
+        if (
+            target_schema
+            and target_schema != "public"
+            and engine.dialect.name == "postgresql"
+            and target_schema.isidentifier()
+        ):
+            await conn.execute(text(f'SET LOCAL search_path TO "{target_schema}", public'))
         result = await conn.execute(text(safe_sql))
         rows = result.mappings().fetchmany(MAX_ROWS)
         columns = list(result.keys())
@@ -267,6 +275,7 @@ def _resolve_target_engine(
 async def _load_schema_context(
     engine: AsyncEngine,
     target_schema: str,
+    connection_id: str | None = None,
 ) -> str:
     """Build a rich, Zero-PII intelligence context using schema_inspector, profiler, and relationships."""
     allowed = ["main"] if engine.dialect.name == "sqlite" else [target_schema]
@@ -322,8 +331,58 @@ async def _load_schema_context(
                     f"[{pairs}] ({rel.cardinality.value})"
                 )
 
+        # Phase 2.2 & 2.3: Canonical Relationship Graph + Unified Business Rules & Metrics
+        intel_source = None
+        try:
+            from app.services.connections.intelligence import (
+                analyze_connection_intelligence,
+                connection_intelligence_store,
+            )
+            from app.services.ingestion.pipeline import job_store
+            from app.services.ingestion.relationship_intelligence import (
+                format_relationship_graph_for_analytics,
+            )
+
+            intel_source = next(
+                (
+                    j
+                    for j in job_store.list_jobs()
+                    if j.target_schema == target_schema
+                    and (j.relationship_graph is not None or j.business_rules_and_metrics is not None)
+                ),
+                None,
+            )
+            if intel_source is None and connection_id:
+                intel_source = await connection_intelligence_store.load(connection_id)
+                if intel_source is None:
+                    intel_source = await analyze_connection_intelligence(
+                        connection_id,
+                        engine_override=engine,
+                        target_schema=target_schema,
+                        use_llm=False,
+                    )
+
+            if intel_source is not None and intel_source.relationship_graph is not None:
+                lines.append(format_relationship_graph_for_analytics(intel_source.relationship_graph))
+            if intel_source is not None and intel_source.business_rules_and_metrics is not None:
+                rules = intel_source.business_rules_and_metrics.discovered_rules
+                if rules:
+                    lines.append("\n=== DISCOVERED BUSINESS RULES & INVARIANTS ===")
+                    for r in rules:
+                        lines.append(
+                            f"  - [{r.validation_status}] {r.sheet_name}: {r.expression} "
+                            f"(matched {r.rows_matched}/{r.rows_evaluated})"
+                        )
+        except Exception as exc:
+            logger.debug("schema_context_intelligence_skipped", error=str(exc))
+
         # Phase 2: Semantic Analytical Model
-        semantic_model = build_semantic_model(schema)
+        pre_metrics = (
+            intel_source.business_rules_and_metrics.metrics
+            if (intel_source is not None and intel_source.business_rules_and_metrics is not None)
+            else None
+        )
+        semantic_model = build_semantic_model(schema, precomputed_metrics=pre_metrics)
         if semantic_model.metrics:
             lines.append("\n=== SEMANTIC METRIC REGISTRY (ADDITIVITY RULES) ===")
             for m in semantic_model.metrics:
@@ -423,7 +482,9 @@ async def create_auto_dashboard(
     engine, dialect = _resolve_target_engine(
         request.connection_id, engine_override, request.target_schema
     )
-    schema_context = await _load_schema_context(engine, request.target_schema)
+    schema_context = await _load_schema_context(
+        engine, request.target_schema, connection_id=request.connection_id
+    )
     theme = resolve_theme_from_text(request.style_prompt)
 
     try:
@@ -546,7 +607,7 @@ async def create_or_update_custom_dashboard(
     target_schema = existing.target_schema if existing else request.target_schema
 
     engine, dialect = _resolve_target_engine(conn_id, engine_override)
-    schema_context = await _load_schema_context(engine, target_schema)
+    schema_context = await _load_schema_context(engine, target_schema, connection_id=conn_id)
 
     style_hint = request.style_prompt or request.prompt
     theme = resolve_theme_from_text(style_hint, base=existing.theme if existing else None)
@@ -610,3 +671,64 @@ async def create_or_update_custom_dashboard(
     dashboard_store.save(dashboard)
     await dashboard_store.persist(dashboard)
     return dashboard
+
+
+async def refresh_dashboards_for_schema(
+    target_schema: str,
+    *,
+    engine_override: AsyncEngine | None = None,
+) -> int:
+    """Re-execute KPIs and charts for all persisted dashboards targeting `target_schema`."""
+    await dashboard_store.load_persisted()
+    matching = [d for d in dashboard_store.list_all() if d.target_schema == target_schema]
+    refreshed = 0
+    for dash in matching:
+        try:
+            engine, dialect = _resolve_target_engine(dash.connection_id, engine_override, target_schema)
+            plan = DashboardPlan(
+                title=dash.title,
+                description=dash.description,
+                executive_summary=dash.executive_summary,
+                kpis=[
+                    KPICardPlan(
+                        kpi_id=k.kpi_id,
+                        title=k.title,
+                        subtitle=k.subtitle,
+                        sql_query=k.sql_query,
+                        value_column=k.value_column,
+                        number_format=k.number_format,
+                        unit=k.unit,
+                    )
+                    for k in dash.kpis
+                ],
+                charts=[
+                    ChartPlan(
+                        chart_id=c.chart_id,
+                        title=c.title,
+                        subtitle=c.subtitle,
+                        chart_type=c.chart_type,
+                        sql_query=c.sql_query,
+                        x_column=c.x_column,
+                        y_columns=c.y_columns,
+                        series_column=c.series_column,
+                        number_format=c.number_format,
+                        col_span=c.col_span,
+                    )
+                    for c in dash.charts
+                ],
+            )
+            kpis, charts, failed = await _execute_plan(plan, engine=engine, dialect=dialect, theme=dash.theme)
+            dash.kpis = kpis
+            dash.charts = charts
+            dash.updated_at = datetime.now(timezone.utc)
+            dash.warnings = [
+                f"Schema or column mismatch after data sync on '{f['id']}': {f['error']}. "
+                "If a column was renamed or removed in the source sheet, update or regenerate this dashboard."
+                for f in failed
+            ]
+            dashboard_store.save(dash)
+            await dashboard_store.persist(dash)
+            refreshed += 1
+        except Exception as exc:
+            logger.warning("dashboard_refresh_failed", dashboard_id=dash.dashboard_id, error=str(exc))
+    return refreshed

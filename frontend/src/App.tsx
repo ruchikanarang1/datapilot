@@ -27,6 +27,7 @@ import {
 import { ChatSidebar } from "./components/ChatSidebar";
 import { DashboardView } from "./components/DashboardView";
 import { DataPrepStudio } from "./components/DataPrepStudio";
+import { GoogleDriveConnector } from "./components/GoogleDriveConnector";
 import { LoginView, UserSession } from "./components/LoginView";
 import { OnboardingView } from "./components/OnboardingView";
 
@@ -938,6 +939,18 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO datapilot_re
                 ))}
               </div>
             </div>
+
+            <GoogleDriveConnector
+              onIngestionStarted={(schema) => {
+                setTargetSchema(schema);
+                void refreshAll();
+                setTab("prep");
+              }}
+              onBuildDashboard={(schema) => {
+                setTargetSchema(schema);
+                setTab("dashboards");
+              }}
+            />
           </div>
         )}
 
@@ -1156,6 +1169,18 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO datapilot_re
                 )}
               </div>
             </div>
+
+            <GoogleDriveConnector
+              onIngestionStarted={(schema) => {
+                setTargetSchema(schema);
+                void refreshAll();
+                setTab("prep");
+              }}
+              onBuildDashboard={(schema) => {
+                setTargetSchema(schema);
+                setTab("dashboards");
+              }}
+            />
           </div>
         )}
       </div>

@@ -4,6 +4,10 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
+from app.schemas.business_rules import BatchBusinessRulesAndMetrics
+from app.schemas.relationship_graph import CanonicalRelationshipGraph
+from app.schemas.semantic_understanding import BatchSemanticUnderstanding
+
 from pydantic import BaseModel, Field
 
 
@@ -96,6 +100,7 @@ class SheetProfile(BaseModel):
     functional_dependencies: list[FunctionalDependency] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     provenance_summary: dict[str, Any] = Field(default_factory=dict)
+    provenance_records: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ColumnSemanticTag(BaseModel):
@@ -219,6 +224,9 @@ class ETLReport(BaseModel):
     blueprint: SchemaBlueprint | None = None
     critic_verdict: CriticVerdict | None = None
     profiling_summary: dict[str, Any] | None = None
+    semantic_understanding: BatchSemanticUnderstanding | None = None
+    relationship_graph: CanonicalRelationshipGraph | None = None
+    business_rules_and_metrics: BatchBusinessRulesAndMetrics | None = None
     cleaning_plan_summary: dict[str, Any] | None = None
     human_report: list[str] = Field(default_factory=list)
     pause_reason: str | None = None

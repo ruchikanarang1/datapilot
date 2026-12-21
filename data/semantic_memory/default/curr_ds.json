@@ -1,0 +1,28 @@
+{
+  "workspace_id": "default",
+  "dataset_slug": "curr_ds",
+  "updated_at": "2026-12-16T13:12:35.364007Z",
+  "schema_fingerprints": {},
+  "currency_aliases": {
+    "*.*:Rs": {
+      "observed_symbol": "Rs",
+      "canonical_iso": "INR",
+      "sheet_name": null,
+      "column_name": null,
+      "confirmed_at": "2026-12-16T12:42:31.780549Z"
+    },
+    "Orders.curr:Rs": {
+      "observed_symbol": "Rs",
+      "canonical_iso": "INR",
+      "sheet_name": "Orders",
+      "column_name": "curr",
+      "confirmed_at": "2026-12-16T13:12:35.364007Z"
+    }
+  },
+  "confirmed_grains": {},
+  "approved_fks": [],
+  "rejected_fks": [],
+  "approved_entity_pairs": {},
+  "rejected_entity_pairs": {},
+  "confirmed_column_roles": {}
+}

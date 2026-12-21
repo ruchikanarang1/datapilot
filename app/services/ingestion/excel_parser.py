@@ -211,4 +211,7 @@ def parse_uploaded_file(
         return parse_excel_bytes(content, filename, file_index=file_index)
     if ext in (".csv", ".tsv"):
         return parse_csv_bytes(content, filename, file_index=file_index)
-    raise ValueError(f"Unsupported file extension '{ext}' for file '{filename}'. Supported: .xlsx, .xlsm, .csv, .tsv")
+    if ext == ".xml":
+        from app.services.ingestion.tally_xml_parser import parse_tally_xml_bytes
+        return parse_tally_xml_bytes(content, filename, file_index=file_index)
+    raise ValueError(f"Unsupported file extension '{ext}' for file '{filename}'. Supported: .xlsx, .xlsm, .csv, .tsv, .xml")

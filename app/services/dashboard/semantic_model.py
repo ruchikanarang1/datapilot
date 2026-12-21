@@ -23,14 +23,23 @@ _ID_RE = re.compile(r"(^id$|_id$|_key$|_code$|_sku$)", re.IGNORECASE)
 _NUMERIC_TYPES = ("INT", "BIGINT", "SMALLINT", "NUMERIC", "DECIMAL", "FLOAT", "REAL", "DOUBLE")
 
 
-def build_semantic_model(schema: dict[str, Any]) -> SemanticModel:
-    """Deterministically build a SemanticModel & MetricDefinition registry from inspected schema."""
+def build_semantic_model(
+    schema: dict[str, Any],
+    *,
+    precomputed_metrics: list[Any] | None = None,
+) -> SemanticModel:
+    """Deterministically build a SemanticModel & MetricDefinition registry from inspected schema + Phase 2.3 evidence."""
     entities: list[str] = []
     dimensions: list[str] = []
     measures: list[str] = []
     identifiers: list[str] = []
     table_grains: dict[str, str] = {}
     metrics: list[MetricDefinition] = []
+    pre_by_col = {
+        getattr(m, "column_name", None): m
+        for m in (precomputed_metrics or [])
+        if getattr(m, "column_name", None)
+    }
 
     for table_name, info in schema.items():
         entities.append(table_name)
@@ -52,33 +61,45 @@ def build_semantic_model(schema: dict[str, Any]) -> SemanticModel:
                 continue
 
             measures.append(fq)
-            unit = "USD" if _CURRENCY_RE.search(col_name) else ("%" if _PERCENT_RE.search(col_name) else "")
-            currency_sym = "$" if unit == "USD" else ""
-
-            if _NON_ADDITIVE_RE.search(col_name):
-                additivity = MeasureAdditivity.NON_ADDITIVE
-                valid_aggs = ["AVG", "MIN", "MAX"]
-                formula = f"AVG({fq})"
-                uncertain = False
-                reason = None
-            elif _SEMI_ADDITIVE_RE.search(col_name):
-                additivity = MeasureAdditivity.SEMI_ADDITIVE
-                valid_aggs = ["AVG", "MIN", "MAX"]
-                formula = f"AVG({fq})"
-                uncertain = False
-                reason = None
-            elif _ADDITIVE_RE.search(col_name):
-                additivity = MeasureAdditivity.ADDITIVE
-                valid_aggs = ["SUM", "AVG", "MIN", "MAX", "COUNT"]
-                formula = f"SUM({fq})"
-                uncertain = False
-                reason = None
+            pre = pre_by_col.get(col_name)
+            if pre is not None:
+                add_val = getattr(pre.additivity, "value", str(pre.additivity))
+                additivity = MeasureAdditivity(add_val)
+                valid_aggs = list(pre.valid_aggregations)
+                agg_fn = valid_aggs[0] if valid_aggs else "AVG"
+                formula = f"{agg_fn}({fq})"
+                unit = pre.unit or pre.currency or ""
+                currency_sym = "$" if unit == "USD" else (unit if pre.currency else "")
+                uncertain = bool(pre.is_uncertain)
+                reason = pre.uncertainty_reason
             else:
-                additivity = MeasureAdditivity.NON_ADDITIVE
-                valid_aggs = ["AVG", "MIN", "MAX", "COUNT"]
-                formula = f"AVG({fq})"
-                uncertain = True
-                reason = f"Ambiguous numeric column '{col_name}'; defaulting to non-additive (AVG) instead of SUM."
+                unit = "USD" if _CURRENCY_RE.search(col_name) else ("%" if _PERCENT_RE.search(col_name) else "")
+                currency_sym = "$" if unit == "USD" else ""
+
+                if _NON_ADDITIVE_RE.search(col_name):
+                    additivity = MeasureAdditivity.NON_ADDITIVE
+                    valid_aggs = ["AVG", "MIN", "MAX"]
+                    formula = f"AVG({fq})"
+                    uncertain = False
+                    reason = None
+                elif _SEMI_ADDITIVE_RE.search(col_name):
+                    additivity = MeasureAdditivity.SEMI_ADDITIVE
+                    valid_aggs = ["AVG", "MIN", "MAX"]
+                    formula = f"AVG({fq})"
+                    uncertain = False
+                    reason = None
+                elif _ADDITIVE_RE.search(col_name):
+                    additivity = MeasureAdditivity.ADDITIVE
+                    valid_aggs = ["SUM", "AVG", "MIN", "MAX", "COUNT"]
+                    formula = f"SUM({fq})"
+                    uncertain = False
+                    reason = None
+                else:
+                    additivity = MeasureAdditivity.NON_ADDITIVE
+                    valid_aggs = ["AVG", "MIN", "MAX", "COUNT"]
+                    formula = f"AVG({fq})"
+                    uncertain = True
+                    reason = f"Ambiguous numeric column '{col_name}'; defaulting to non-additive (AVG) instead of SUM."
 
             metrics.append(
                 MetricDefinition(

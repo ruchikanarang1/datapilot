@@ -1,0 +1,15 @@
+{
+  "dataset_slug": "hitl_workspace",
+  "updated_at": "2026-12-16T12:36:55.283946Z",
+  "currency_aliases": {
+    "Rs": "INR"
+  },
+  "confirmed_grains": {},
+  "approved_fks": [
+    "Customers.cid->Payments.cust_ref"
+  ],
+  "rejected_fks": [],
+  "approved_entity_aliases": {},
+  "rejected_entity_pairs": [],
+  "confirmed_column_roles": {}
+}

@@ -278,4 +278,108 @@ export const api = {
     dashboardId: string,
     fmt: "html" | "json" | "csv" | "markdown" | "excel" | "powerbi"
   ) => `${API_BASE}/dashboards/${dashboardId}/export/${fmt}`,
+
+  // Google Drive & Live Google Sheets
+  getGoogleDriveAuthorizeUrl: () =>
+    request<{ authorize_url: string }>("/integrations/google/authorize"),
+  listGoogleAccounts: () =>
+    request<GoogleAccountConnection[]>("/integrations/google/accounts"),
+  disconnectGoogleAccount: (accountId: string) =>
+    request<{ disconnected: string }>(`/integrations/google/accounts/${accountId}`, {
+      method: "DELETE",
+    }),
+  browseGoogleDriveFiles: (accountId: string, q?: string, pageToken?: string) => {
+    const params = new URLSearchParams({ account_id: accountId });
+    if (q) params.set("q", q);
+    if (pageToken) params.set("page_token", pageToken);
+    return request<{ files: DriveFileSummary[]; next_page_token?: string | null }>(
+      `/integrations/google/drive/files?${params.toString()}`
+    );
+  },
+  getGoogleDriveFileDetail: (accountId: string, fileId: string) =>
+    request<DriveFileDetail>(
+      `/integrations/google/drive/files/${fileId}?account_id=${encodeURIComponent(accountId)}`
+    ),
+  connectGoogleSheets: (payload: {
+    account_id: string;
+    spreadsheets: { spreadsheet_id: string; tab_ids?: number[]; dataset_slug?: string }[];
+    use_llm?: boolean;
+  }) =>
+    request<GoogleSheetConnection[]>("/integrations/google/sheets/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  listGoogleSheetConnections: () =>
+    request<GoogleSheetConnection[]>("/integrations/google/sheets/connections"),
+  syncGoogleSheetConnection: (connectionId: string) =>
+    request<{ connection_id: string; status: string }>(
+      `/integrations/google/sheets/connections/${connectionId}/sync`,
+      { method: "POST" }
+    ),
+  disconnectGoogleSheetConnection: (connectionId: string) =>
+    request<{ disconnected: string }>(
+      `/integrations/google/sheets/connections/${connectionId}`,
+      { method: "DELETE" }
+    ),
 };
+
+export interface GoogleAccountConnection {
+  account_id: string;
+  user_id: string;
+  workspace: string;
+  google_email: string;
+  google_sub: string;
+  scopes: string[];
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DriveTabInfo {
+  sheet_id: number;
+  title: string;
+  index: number;
+  row_count: number;
+  column_count: number;
+}
+
+export interface DriveFileSummary {
+  file_id: string;
+  name: string;
+  mime_type: string;
+  is_google_sheet: boolean;
+  modified_time?: string | null;
+  owners: string[];
+  trashed: boolean;
+  web_view_link?: string | null;
+}
+
+export interface DriveFileDetail extends DriveFileSummary {
+  tabs: DriveTabInfo[];
+}
+
+export interface GoogleSheetConnection {
+  connection_id: string;
+  account_id: string;
+  user_id: string;
+  workspace: string;
+  spreadsheet_id: string;
+  spreadsheet_name: string;
+  selected_tab_ids: number[];
+  selected_tab_names: string[];
+  dataset_slug: string;
+  target_schema: string;
+  initial_job_id?: string | null;
+  last_successful_sync_at?: string | null;
+  last_observed_version?: string | null;
+  last_snapshot_hash?: string | null;
+  sync_status: string;
+  pending_changes_count: number;
+  retry_count: number;
+  last_error?: string | null;
+  sync_enabled: boolean;
+  schema_version: number;
+  created_at: string;
+  updated_at: string;
+}

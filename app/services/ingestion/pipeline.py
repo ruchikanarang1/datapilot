@@ -27,10 +27,14 @@ from app.schemas.ingestion import (
     SheetProfile,
     TablePreview,
 )
+from app.services.ingestion.business_rule_engine import discover_business_rules_and_metrics
 from app.services.ingestion.evidence_profiler import build_batch_evidence_profile
 from app.services.ingestion.excel_parser import ParsedSheet, parse_uploaded_file
 from app.services.ingestion.normalizer import PreparedTable, prepare_tables
 from app.services.ingestion.plan_executor import execute_cleaning_plan
+from app.services.ingestion.relationship_intelligence import build_canonical_relationship_graph
+from app.services.ingestion.semantic_engine import build_batch_semantic_understanding
+from app.services.ingestion.semantic_memory import apply_semantic_memory, semantic_memory_store
 from app.services.ingestion.postgres_loader import load_prepared_tables
 from app.services.profiling.policy import ProfilingPolicy
 from app.services.profiling.profiler import profile_database
@@ -220,30 +224,50 @@ async def run_ingestion_pipeline(
     *,
     use_llm: bool = True,
     target_engine: AsyncEngine | None = None,
+    pre_parsed_sheets: list[ParsedSheet] | None = None,
+    fixed_target_schema: str | None = None,
 ) -> ETLReport:
     """Execute the full 5-stage pre-workflow ingestion pipeline."""
     report = job_store.get(job_id)
     if report is None:
         raise KeyError(f"Unknown job_id: {job_id}")
+    if fixed_target_schema:
+        report.target_schema = fixed_target_schema
 
     try:
         # Stage 1: Deterministic Structural Parsing
         report.status = ETLJobStatus.PARSING
-        _emit(report, "parsing", f"Parsing {len(files)} uploaded file(s)...")
+        _emit(
+            report,
+            "parsing",
+            f"Parsing {len(pre_parsed_sheets) if pre_parsed_sheets is not None else len(files)} source input(s)...",
+        )
         await job_store.persist(report)
         parsed_sheets: list[ParsedSheet] = []
-        for idx, (filename, content) in enumerate(files):
-            sheets = parse_uploaded_file(content, filename, file_index=idx)
-            parsed_sheets.extend(sheets)
-            for s in sheets:
+        if pre_parsed_sheets is not None:
+            parsed_sheets.extend(pre_parsed_sheets)
+            for s in pre_parsed_sheets:
                 _emit(
                     report,
                     "parsing",
-                    f"Detected sheet '{s.sheet_name}' ({len(s.rows)} rows, {len(s.headers)} cols, header at row {s.header_row_index + 1}, {s.footer_rows_stripped} footer rows stripped)",
+                    f"Loaded sheet '{s.sheet_name}' ({len(s.rows)} rows, {len(s.headers)} cols, header at row {s.header_row_index + 1}, {s.footer_rows_stripped} footer rows stripped)",
                     sheet=s.sheet_name,
                     rows=len(s.rows),
                     columns=s.headers,
                 )
+        else:
+            for idx, (filename, content) in enumerate(files):
+                sheets = parse_uploaded_file(content, filename, file_index=idx)
+                parsed_sheets.extend(sheets)
+                for s in sheets:
+                    _emit(
+                        report,
+                        "parsing",
+                        f"Detected sheet '{s.sheet_name}' ({len(s.rows)} rows, {len(s.headers)} cols, header at row {s.header_row_index + 1}, {s.footer_rows_stripped} footer rows stripped)",
+                        sheet=s.sheet_name,
+                        rows=len(s.rows),
+                        columns=s.headers,
+                    )
 
         if not parsed_sheets:
             raise ValueError("No non-empty tabular sheets were found in the uploaded files.")
@@ -261,7 +285,50 @@ async def run_ingestion_pipeline(
             cross_sheet_overlaps=len(evidence.cross_sheet_overlaps),
         )
 
-        plan = await run_cleaning_planner(evidence, parsed_sheets, use_llm=use_llm)
+        semantic_ctx = await build_batch_semantic_understanding(evidence, use_llm=use_llm)
+        report.semantic_understanding = semantic_ctx
+        unresolved_tables = [t.sheet_name for t in semantic_ctx.tables if t.inference.unresolved]
+        _emit(
+            report,
+            "semantic_understanding",
+            f"Inferred semantics for {len(semantic_ctx.tables)} table(s), {len(semantic_ctx.cross_table_links)} cross-table link(s) ({len(unresolved_tables)} unresolved grain).",
+            semantic_version=semantic_ctx.semantic_version,
+            engine_mode=semantic_ctx.engine_mode,
+            unresolved_tables=unresolved_tables,
+        )
+
+        rel_graph = build_canonical_relationship_graph(evidence, semantic_ctx, sheets=parsed_sheets)
+        memory = await semantic_memory_store.load(report.dataset_slug)
+        apply_semantic_memory(memory, semantic_ctx, rel_graph, evidence=evidence)
+        report.relationship_graph = rel_graph
+        _emit(
+            report,
+            "relationship_graph",
+            f"Built RelationshipGraph: {len(rel_graph.nodes)} node(s), {len(rel_graph.edges)} edge(s), {len(rel_graph.bridge_tables)} bridge table(s), {len(rel_graph.entity_matches)} entity match candidate(s).",
+            graph_version=rel_graph.graph_version,
+            bridge_tables=[b.sheet_name for b in rel_graph.bridge_tables],
+            double_counting_risks=rel_graph.double_counting_risks,
+        )
+
+        br_metrics = discover_business_rules_and_metrics(parsed_sheets, evidence, semantic_ctx)
+        apply_semantic_memory(memory, semantic_ctx, rel_graph, evidence=evidence, business_rules=br_metrics)
+        report.business_rules_and_metrics = br_metrics
+        report.warnings.extend(br_metrics.warnings)
+        _emit(
+            report,
+            "business_rules",
+            f"Discovered {len(br_metrics.discovered_rules)} business rule(s) and {len(br_metrics.metrics)} unified metric spec(s).",
+            rules_count=len(br_metrics.discovered_rules),
+            metrics_count=len(br_metrics.metrics),
+        )
+
+        plan = await run_cleaning_planner(
+            evidence,
+            parsed_sheets,
+            semantic_context=semantic_ctx,
+            relationship_graph=rel_graph,
+            use_llm=use_llm,
+        )
         report.cleaning_plan_summary = {
             "profile_version": plan.profile_version,
             "plan_version": plan.plan_version,
@@ -335,6 +402,24 @@ async def run_ingestion_pipeline(
             raise ValueError("All parsed sheets were empty after cleaning.")
 
         job_store.set_stage2_checkpoint(job_id, dataframes, profiles)
+        try:
+            import json
+            ckpt_dir = Path("data/checkpoints") / job_id
+            ckpt_dir.mkdir(parents=True, exist_ok=True)
+            (ckpt_dir / "provenance.json").write_text(
+                json.dumps(
+                    {
+                        sid: {
+                            "summary": prov.summary(),
+                            "records": [r.model_dump(mode="json") for r in prov.records],
+                        }
+                        for sid, prov in provenance_by_sheet.items()
+                    }
+                ),
+                encoding="utf-8",
+            )
+        except Exception as exc:
+            logger.warning("provenance_persist_skipped", job_id=job_id, error=str(exc))
         return await _run_from_stage3(
             report,
             dataframes=dataframes,
@@ -397,6 +482,19 @@ async def _run_from_stage3(
         # Stage 3: LangGraph Semantic & Schema Modeling Agents (Metadata-Only, Zero-PII)
         report.status = ETLJobStatus.MODELING
         _emit(report, "modeling", "AI Schema Architect is classifying sheets and designing Star/3NF tables...")
+        from app.services.ingestion.intelligence_gates import build_shared_intelligence_context
+
+        intel_ctx = build_shared_intelligence_context(
+            dataset_slug=report.dataset_slug,
+            semantic=report.semantic_understanding,
+            graph=report.relationship_graph,
+            business_rules=report.business_rules_and_metrics,
+        )
+        for gate in intel_ctx.gate_results:
+            for gw in gate.warnings:
+                if gw not in report.warnings:
+                    report.warnings.append(gw)
+
         blueprint: SchemaBlueprint | None = None
         critic_verdict: CriticVerdict | None = None
 
@@ -406,6 +504,7 @@ async def _run_from_stage3(
                     {
                         "dataset_slug": report.dataset_slug,
                         "sheet_profiles": [p.model_dump() for p in profiles],
+                        "intelligence_context": intel_ctx.model_dump(mode="json"),
                         "classification": None,
                         "blueprint": None,
                         "critic_verdict": None,
@@ -446,6 +545,18 @@ async def _run_from_stage3(
                 requires_review=False,
             )
 
+        from app.services.ingestion.intelligence_gates import (
+            enforce_upstream_intelligence,
+            validate_blueprint_before_load,
+        )
+
+        blueprint = enforce_upstream_intelligence(blueprint, intel_ctx)
+        bp_gate = validate_blueprint_before_load(blueprint, intel_ctx)
+        if not bp_gate.passed:
+            raise ValueError(f"Blueprint validation gate failed: {'; '.join(bp_gate.blocked_reasons)}")
+        for gw in bp_gate.warnings:
+            if gw not in report.warnings:
+                report.warnings.append(gw)
         report.blueprint = blueprint
         report.critic_verdict = critic_verdict
         _emit(
@@ -509,8 +620,12 @@ async def _run_from_stage3(
             rel_result = discover_relationships(db_profile)
             rel_count = len(rel_result.relationships)
             join_paths_summary = [
-                {"tables": jp.tables, "hops": len(jp.edges)}
-                for jp in rel_result.join_paths[:10]
+                {
+                    "source": r.source_table,
+                    "target": r.target_table,
+                    "cardinality": r.cardinality.value,
+                }
+                for r in rel_result.relationships[:10]
             ]
         except Exception as rel_exc:
             logger.warning("relationship_discovery_skipped", error=str(rel_exc))

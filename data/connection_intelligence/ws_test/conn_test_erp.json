@@ -1,0 +1,1807 @@
+{
+  "connection_id": "conn_test_erp",
+  "dialect": "sqlite",
+  "target_schema": "main",
+  "workspace_id": "ws_test",
+  "sampled_at": "2026-12-16T13:12:34.129257Z",
+  "sample_row_limit": 250,
+  "tables_sampled": 3,
+  "evidence": {
+    "profile_version": "2.0",
+    "created_at": "2026-12-16T13:12:34.104418Z",
+    "sheets": [
+      {
+        "sheet_id": "customers",
+        "source_file": "sql:main",
+        "sheet_name": "customers",
+        "row_count": 2,
+        "column_count": 3,
+        "header_row_index": 0,
+        "footer_rows_stripped": 0,
+        "exact_duplicate_rows": 0,
+        "columns": [
+          {
+            "column_name": "customer_id",
+            "raw_header": "customer_id",
+            "total_rows": 2,
+            "non_null_count": 2,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 1.0,
+            "is_candidate_key": true,
+            "is_constant": false,
+            "physical_types_observed": {
+              "str": 2
+            },
+            "pattern_evidence": [],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "C1",
+                1
+              ],
+              [
+                "C2",
+                1
+              ]
+            ],
+            "numeric_distribution": null,
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          },
+          {
+            "column_name": "customer_name",
+            "raw_header": "customer_name",
+            "total_rows": 2,
+            "non_null_count": 2,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 1.0,
+            "is_candidate_key": true,
+            "is_constant": false,
+            "physical_types_observed": {
+              "str": 2
+            },
+            "pattern_evidence": [],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "Apex Traders",
+                1
+              ],
+              [
+                "Beacon Logistics",
+                1
+              ]
+            ],
+            "numeric_distribution": null,
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          },
+          {
+            "column_name": "email",
+            "raw_header": "email",
+            "total_rows": 2,
+            "non_null_count": 2,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 1.0,
+            "is_candidate_key": true,
+            "is_constant": false,
+            "physical_types_observed": {
+              "str": 2
+            },
+            "pattern_evidence": [],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "[REDACTED:EMAIL]",
+                2
+              ]
+            ],
+            "numeric_distribution": null,
+            "pii_category": "email",
+            "is_pii": true,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          }
+        ],
+        "candidate_keys": [
+          "customer_id",
+          "customer_name",
+          "email"
+        ],
+        "composite_candidate_keys": [],
+        "functional_dependencies": [],
+        "search_coverage": {
+          "composite_key_search_bounded": false,
+          "composite_key_columns_evaluated": 0,
+          "composite_key_eligible_columns": 0,
+          "fd_search_bounded": false,
+          "fd_composite_columns_evaluated": 0,
+          "fd_eligible_columns": 0
+        }
+      },
+      {
+        "sheet_id": "order_lines",
+        "source_file": "sql:main",
+        "sheet_name": "order_lines",
+        "row_count": 3,
+        "column_count": 5,
+        "header_row_index": 0,
+        "footer_rows_stripped": 0,
+        "exact_duplicate_rows": 0,
+        "columns": [
+          {
+            "column_name": "order_id",
+            "raw_header": "order_id",
+            "total_rows": 3,
+            "non_null_count": 3,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 0.6667,
+            "is_candidate_key": false,
+            "is_constant": false,
+            "physical_types_observed": {
+              "str": 3
+            },
+            "pattern_evidence": [],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "ORD-1",
+                2
+              ],
+              [
+                "ORD-2",
+                1
+              ]
+            ],
+            "numeric_distribution": null,
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          },
+          {
+            "column_name": "line_no",
+            "raw_header": "line_no",
+            "total_rows": 3,
+            "non_null_count": 3,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 0.6667,
+            "is_candidate_key": false,
+            "is_constant": false,
+            "physical_types_observed": {
+              "int": 3
+            },
+            "pattern_evidence": [
+              {
+                "pattern_name": "numeric_plain",
+                "match_count": 3,
+                "match_ratio": 1.0,
+                "examples_redacted": [
+                  "1",
+                  "2"
+                ]
+              }
+            ],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "1",
+                2
+              ],
+              [
+                "2",
+                1
+              ]
+            ],
+            "numeric_distribution": {
+              "min_value": 1.0,
+              "p25": 1.0,
+              "median": 1.0,
+              "p75": 1.0,
+              "max_value": 2.0,
+              "iqr_outlier_count": 1,
+              "locale_dot_decimal_count": 0,
+              "locale_comma_decimal_count": 0
+            },
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          },
+          {
+            "column_name": "qty",
+            "raw_header": "qty",
+            "total_rows": 3,
+            "non_null_count": 3,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 3,
+            "cardinality_ratio": 1.0,
+            "is_candidate_key": true,
+            "is_constant": false,
+            "physical_types_observed": {
+              "int": 3
+            },
+            "pattern_evidence": [
+              {
+                "pattern_name": "numeric_plain",
+                "match_count": 3,
+                "match_ratio": 1.0,
+                "examples_redacted": [
+                  "2",
+                  "1",
+                  "4"
+                ]
+              }
+            ],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "2",
+                1
+              ],
+              [
+                "1",
+                1
+              ],
+              [
+                "4",
+                1
+              ]
+            ],
+            "numeric_distribution": {
+              "min_value": 1.0,
+              "p25": 1.0,
+              "median": 2.0,
+              "p75": 2.0,
+              "max_value": 4.0,
+              "iqr_outlier_count": 1,
+              "locale_dot_decimal_count": 0,
+              "locale_comma_decimal_count": 0
+            },
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          },
+          {
+            "column_name": "unit_price",
+            "raw_header": "unit_price",
+            "total_rows": 3,
+            "non_null_count": 3,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 0.6667,
+            "is_candidate_key": false,
+            "is_constant": false,
+            "physical_types_observed": {
+              "float": 3
+            },
+            "pattern_evidence": [
+              {
+                "pattern_name": "numeric_plain",
+                "match_count": 3,
+                "match_ratio": 1.0,
+                "examples_redacted": [
+                  "100.0",
+                  "50.0"
+                ]
+              }
+            ],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "100.0",
+                2
+              ],
+              [
+                "50.0",
+                1
+              ]
+            ],
+            "numeric_distribution": {
+              "min_value": 50.0,
+              "p25": 50.0,
+              "median": 100.0,
+              "p75": 100.0,
+              "max_value": 100.0,
+              "iqr_outlier_count": 0,
+              "locale_dot_decimal_count": 3,
+              "locale_comma_decimal_count": 0
+            },
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          },
+          {
+            "column_name": "gross_sales",
+            "raw_header": "gross_sales",
+            "total_rows": 3,
+            "non_null_count": 3,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 0.6667,
+            "is_candidate_key": false,
+            "is_constant": false,
+            "physical_types_observed": {
+              "float": 3
+            },
+            "pattern_evidence": [
+              {
+                "pattern_name": "numeric_plain",
+                "match_count": 3,
+                "match_ratio": 1.0,
+                "examples_redacted": [
+                  "200.0",
+                  "100.0"
+                ]
+              }
+            ],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "200.0",
+                2
+              ],
+              [
+                "100.0",
+                1
+              ]
+            ],
+            "numeric_distribution": {
+              "min_value": 100.0,
+              "p25": 100.0,
+              "median": 200.0,
+              "p75": 200.0,
+              "max_value": 200.0,
+              "iqr_outlier_count": 0,
+              "locale_dot_decimal_count": 3,
+              "locale_comma_decimal_count": 0
+            },
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          }
+        ],
+        "candidate_keys": [
+          "qty"
+        ],
+        "composite_candidate_keys": [
+          {
+            "columns": [
+              "order_id",
+              "line_no"
+            ],
+            "distinct_tuples": 3,
+            "total_rows": 3
+          },
+          {
+            "columns": [
+              "order_id",
+              "gross_sales"
+            ],
+            "distinct_tuples": 3,
+            "total_rows": 3
+          },
+          {
+            "columns": [
+              "line_no",
+              "unit_price"
+            ],
+            "distinct_tuples": 3,
+            "total_rows": 3
+          },
+          {
+            "columns": [
+              "unit_price",
+              "gross_sales"
+            ],
+            "distinct_tuples": 3,
+            "total_rows": 3
+          }
+        ],
+        "functional_dependencies": [],
+        "search_coverage": {
+          "composite_key_search_bounded": false,
+          "composite_key_columns_evaluated": 4,
+          "composite_key_eligible_columns": 4,
+          "fd_search_bounded": false,
+          "fd_composite_columns_evaluated": 0,
+          "fd_eligible_columns": 0
+        }
+      },
+      {
+        "sheet_id": "orders",
+        "source_file": "sql:main",
+        "sheet_name": "orders",
+        "row_count": 2,
+        "column_count": 4,
+        "header_row_index": 0,
+        "footer_rows_stripped": 0,
+        "exact_duplicate_rows": 0,
+        "columns": [
+          {
+            "column_name": "order_id",
+            "raw_header": "order_id",
+            "total_rows": 2,
+            "non_null_count": 2,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 1.0,
+            "is_candidate_key": true,
+            "is_constant": false,
+            "physical_types_observed": {
+              "str": 2
+            },
+            "pattern_evidence": [],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "ORD-1",
+                1
+              ],
+              [
+                "ORD-2",
+                1
+              ]
+            ],
+            "numeric_distribution": null,
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          },
+          {
+            "column_name": "customer_id",
+            "raw_header": "customer_id",
+            "total_rows": 2,
+            "non_null_count": 2,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 1.0,
+            "is_candidate_key": true,
+            "is_constant": false,
+            "physical_types_observed": {
+              "str": 2
+            },
+            "pattern_evidence": [],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "C1",
+                1
+              ],
+              [
+                "C2",
+                1
+              ]
+            ],
+            "numeric_distribution": null,
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          },
+          {
+            "column_name": "order_date",
+            "raw_header": "order_date",
+            "total_rows": 2,
+            "non_null_count": 2,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 1.0,
+            "is_candidate_key": true,
+            "is_constant": false,
+            "physical_types_observed": {
+              "str": 2
+            },
+            "pattern_evidence": [
+              {
+                "pattern_name": "temporal_iso",
+                "match_count": 2,
+                "match_ratio": 1.0,
+                "examples_redacted": [
+                  "2026-01-10",
+                  "2026-01-11"
+                ]
+              }
+            ],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "2026-01-10",
+                1
+              ],
+              [
+                "2026-01-11",
+                1
+              ]
+            ],
+            "numeric_distribution": null,
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          },
+          {
+            "column_name": "order_total",
+            "raw_header": "order_total",
+            "total_rows": 2,
+            "non_null_count": 2,
+            "null_count": 0,
+            "null_pct": 0.0,
+            "distinct_count": 2,
+            "cardinality_ratio": 1.0,
+            "is_candidate_key": true,
+            "is_constant": false,
+            "physical_types_observed": {
+              "float": 2
+            },
+            "pattern_evidence": [
+              {
+                "pattern_name": "numeric_plain",
+                "match_count": 2,
+                "match_ratio": 1.0,
+                "examples_redacted": [
+                  "300.0",
+                  "200.0"
+                ]
+              }
+            ],
+            "discovered_unit_tokens": [],
+            "validated_iso_currencies": [],
+            "top_values_redacted": [
+              [
+                "300.0",
+                1
+              ],
+              [
+                "200.0",
+                1
+              ]
+            ],
+            "numeric_distribution": {
+              "min_value": 200.0,
+              "p25": 200.0,
+              "median": 200.0,
+              "p75": 200.0,
+              "max_value": 300.0,
+              "iqr_outlier_count": 1,
+              "locale_dot_decimal_count": 2,
+              "locale_comma_decimal_count": 0
+            },
+            "pii_category": "none",
+            "is_pii": false,
+            "cell_level_pii_redactions": 0,
+            "contradictions": []
+          }
+        ],
+        "candidate_keys": [
+          "order_id",
+          "customer_id",
+          "order_date",
+          "order_total"
+        ],
+        "composite_candidate_keys": [],
+        "functional_dependencies": [],
+        "search_coverage": {
+          "composite_key_search_bounded": false,
+          "composite_key_columns_evaluated": 0,
+          "composite_key_eligible_columns": 0,
+          "fd_search_bounded": false,
+          "fd_composite_columns_evaluated": 0,
+          "fd_eligible_columns": 0
+        }
+      }
+    ],
+    "cross_sheet_overlaps": [
+      {
+        "source_sheet": "customers",
+        "source_column": "customer_id",
+        "target_sheet": "orders",
+        "target_column": "customer_id",
+        "overlap_ratio": 1.0,
+        "reverse_overlap_ratio": 1.0,
+        "distinct_source": 2,
+        "distinct_target": 2,
+        "null_ratio_source": 0.0,
+        "null_ratio_target": 0.0,
+        "cardinality_ratio_source": 1.0,
+        "cardinality_ratio_target": 1.0,
+        "physical_type_compatible": true,
+        "source_is_unique": true,
+        "target_is_unique": true,
+        "evidence_confidence": 1.0,
+        "relationship_signals": [
+          "target_is_candidate_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "high_bidirectional_overlap"
+        ],
+        "likely_relationship_kind": "fk_candidate"
+      },
+      {
+        "source_sheet": "orders",
+        "source_column": "customer_id",
+        "target_sheet": "customers",
+        "target_column": "customer_id",
+        "overlap_ratio": 1.0,
+        "reverse_overlap_ratio": 1.0,
+        "distinct_source": 2,
+        "distinct_target": 2,
+        "null_ratio_source": 0.0,
+        "null_ratio_target": 0.0,
+        "cardinality_ratio_source": 1.0,
+        "cardinality_ratio_target": 1.0,
+        "physical_type_compatible": true,
+        "source_is_unique": true,
+        "target_is_unique": true,
+        "evidence_confidence": 1.0,
+        "relationship_signals": [
+          "target_is_candidate_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "high_bidirectional_overlap"
+        ],
+        "likely_relationship_kind": "fk_candidate"
+      },
+      {
+        "source_sheet": "order_lines",
+        "source_column": "order_id",
+        "target_sheet": "orders",
+        "target_column": "order_id",
+        "overlap_ratio": 1.0,
+        "reverse_overlap_ratio": 1.0,
+        "distinct_source": 2,
+        "distinct_target": 2,
+        "null_ratio_source": 0.0,
+        "null_ratio_target": 0.0,
+        "cardinality_ratio_source": 0.6667,
+        "cardinality_ratio_target": 1.0,
+        "physical_type_compatible": true,
+        "source_is_unique": false,
+        "target_is_unique": true,
+        "evidence_confidence": 1.0,
+        "relationship_signals": [
+          "target_is_candidate_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "many_to_one_cardinality",
+          "high_bidirectional_overlap"
+        ],
+        "likely_relationship_kind": "fk_candidate"
+      },
+      {
+        "source_sheet": "orders",
+        "source_column": "order_id",
+        "target_sheet": "order_lines",
+        "target_column": "order_id",
+        "overlap_ratio": 1.0,
+        "reverse_overlap_ratio": 1.0,
+        "distinct_source": 2,
+        "distinct_target": 2,
+        "null_ratio_source": 0.0,
+        "null_ratio_target": 0.0,
+        "cardinality_ratio_source": 1.0,
+        "cardinality_ratio_target": 0.6667,
+        "physical_type_compatible": true,
+        "source_is_unique": true,
+        "target_is_unique": false,
+        "evidence_confidence": 0.7,
+        "relationship_signals": [
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "high_bidirectional_overlap"
+        ],
+        "likely_relationship_kind": "ambiguous_overlap"
+      },
+      {
+        "source_sheet": "order_lines",
+        "source_column": "gross_sales",
+        "target_sheet": "orders",
+        "target_column": "order_total",
+        "overlap_ratio": 0.5,
+        "reverse_overlap_ratio": 0.5,
+        "distinct_source": 2,
+        "distinct_target": 2,
+        "null_ratio_source": 0.0,
+        "null_ratio_target": 0.0,
+        "cardinality_ratio_source": 0.6667,
+        "cardinality_ratio_target": 1.0,
+        "physical_type_compatible": true,
+        "source_is_unique": false,
+        "target_is_unique": true,
+        "evidence_confidence": 0.775,
+        "relationship_signals": [
+          "target_is_candidate_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "many_to_one_cardinality"
+        ],
+        "likely_relationship_kind": "fk_candidate"
+      },
+      {
+        "source_sheet": "orders",
+        "source_column": "order_total",
+        "target_sheet": "order_lines",
+        "target_column": "gross_sales",
+        "overlap_ratio": 0.5,
+        "reverse_overlap_ratio": 0.5,
+        "distinct_source": 2,
+        "distinct_target": 2,
+        "null_ratio_source": 0.0,
+        "null_ratio_target": 0.0,
+        "cardinality_ratio_source": 1.0,
+        "cardinality_ratio_target": 0.6667,
+        "physical_type_compatible": true,
+        "source_is_unique": true,
+        "target_is_unique": false,
+        "evidence_confidence": 0.475,
+        "relationship_signals": [
+          "zero_nulls_in_target",
+          "physical_types_compatible"
+        ],
+        "likely_relationship_kind": "coincidental"
+      }
+    ]
+  },
+  "semantic_understanding": {
+    "semantic_version": "2.1",
+    "profile_version": "2.0",
+    "engine_mode": "deterministic_evidence",
+    "created_at": "2026-12-16T13:12:34.107429Z",
+    "tables": [
+      {
+        "sheet_id": "customers",
+        "sheet_name": "customers",
+        "business_purpose": "Transactional dataset 'customers' (one row per customer_name).",
+        "business_domain": "general_operations",
+        "row_representation": "one row per customer_name",
+        "table_kind": "transactional",
+        "contains_snapshots_or_history": false,
+        "primary_grain": {
+          "grain_description": "one row per customer_name",
+          "key_columns": [
+            "customer_name"
+          ],
+          "is_composite": false,
+          "supporting_evidence": [
+            "unique_non_null_candidate_key=customer_name"
+          ],
+          "contradicting_evidence": [],
+          "confidence": 0.9
+        },
+        "alternative_grains": [],
+        "columns": [
+          {
+            "sheet_id": "customers",
+            "column_name": "customer_id",
+            "semantic_name": "Customer Id",
+            "description": "Inferred foreign_key (foreign_key_identifier) from value/distribution evidence.",
+            "business_role": "foreign_key",
+            "likely_data_type": "TEXT",
+            "semantic_type": "foreign_key_identifier",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "foreign_key_candidate",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "foreign_key:foreign_key_identifier",
+              "supporting_evidence": [
+                "cross_sheet_fk_candidate"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.78,
+              "alternative_interpretations": [
+                "primary_identifier"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          },
+          {
+            "sheet_id": "customers",
+            "column_name": "customer_name",
+            "semantic_name": "Customer Name",
+            "description": "Inferred identifier (entity_identifier) from value/distribution evidence.",
+            "business_role": "identifier",
+            "likely_data_type": "TEXT",
+            "semantic_type": "entity_identifier",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "primary_candidate",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "identifier:entity_identifier",
+              "supporting_evidence": [
+                "unique_non_null_candidate_key"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.8,
+              "alternative_interpretations": [
+                "unique_attribute"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          },
+          {
+            "sheet_id": "customers",
+            "column_name": "email",
+            "semantic_name": "Email",
+            "description": "Inferred pii (pii_email) from value/distribution evidence.",
+            "business_role": "pii",
+            "likely_data_type": "TEXT",
+            "semantic_type": "pii_email",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": false,
+            "key_participation": "none",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "pii:pii_email",
+              "supporting_evidence": [
+                "pii_category=email"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.94,
+              "alternative_interpretations": [],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          }
+        ],
+        "inference": {
+          "proposed_interpretation": "transactional | one row per customer_name",
+          "supporting_evidence": [
+            "unique_non_null_candidate_key=customer_name"
+          ],
+          "contradicting_evidence": [],
+          "raw_llm_confidence": null,
+          "calibrated_confidence": 0.9,
+          "alternative_interpretations": [],
+          "safe_for_downstream": true,
+          "unresolved": false,
+          "abstention_reason": null
+        }
+      },
+      {
+        "sheet_id": "order_lines",
+        "sheet_name": "order_lines",
+        "business_purpose": "Transactional dataset 'order_lines' (one row per (order_id, line_no)).",
+        "business_domain": "general_operations",
+        "row_representation": "one row per (order_id, line_no)",
+        "table_kind": "transactional",
+        "contains_snapshots_or_history": false,
+        "primary_grain": {
+          "grain_description": "one row per (order_id, line_no)",
+          "key_columns": [
+            "order_id",
+            "line_no"
+          ],
+          "is_composite": true,
+          "supporting_evidence": [
+            "composite_candidate_key=['order_id', 'line_no'] (3/3 unique)",
+            "repeating_parent_identifiers=['order_id', 'line_no', 'gross_sales']"
+          ],
+          "contradicting_evidence": [],
+          "confidence": 0.87
+        },
+        "alternative_grains": [],
+        "columns": [
+          {
+            "sheet_id": "order_lines",
+            "column_name": "order_id",
+            "semantic_name": "Order Id",
+            "description": "Inferred foreign_key (foreign_key_identifier) from value/distribution evidence.",
+            "business_role": "foreign_key",
+            "likely_data_type": "TEXT",
+            "semantic_type": "foreign_key_identifier",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "composite_key_part",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "foreign_key:foreign_key_identifier",
+              "supporting_evidence": [
+                "cross_sheet_fk_candidate"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.82,
+              "alternative_interpretations": [
+                "primary_identifier"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          },
+          {
+            "sheet_id": "order_lines",
+            "column_name": "line_no",
+            "semantic_name": "Line No",
+            "description": "Inferred identifier (composite_key_identifier) from value/distribution evidence.",
+            "business_role": "identifier",
+            "likely_data_type": "INTEGER",
+            "semantic_type": "composite_key_identifier",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "composite_key_part",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "identifier:composite_key_identifier",
+              "supporting_evidence": [
+                "composite_key_participant"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.88,
+              "alternative_interpretations": [
+                "dimension_attribute"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          },
+          {
+            "sheet_id": "order_lines",
+            "column_name": "qty",
+            "semantic_name": "Qty",
+            "description": "Inferred measure (quantitative_measure) from value/distribution evidence.",
+            "business_role": "measure",
+            "likely_data_type": "NUMERIC",
+            "semantic_type": "quantitative_measure",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "none",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "measure:quantitative_measure",
+              "supporting_evidence": [
+                "numeric_plain=1.0, range=[1.0, 4.0]"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.86,
+              "alternative_interpretations": [
+                "numeric_identifier_or_dimension"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          },
+          {
+            "sheet_id": "order_lines",
+            "column_name": "unit_price",
+            "semantic_name": "Unit Price",
+            "description": "Inferred measure (quantitative_measure) from value/distribution evidence.",
+            "business_role": "measure",
+            "likely_data_type": "NUMERIC",
+            "semantic_type": "quantitative_measure",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "none",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "measure:quantitative_measure",
+              "supporting_evidence": [
+                "numeric_plain=1.0, range=[50.0, 100.0]"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.86,
+              "alternative_interpretations": [
+                "numeric_identifier_or_dimension"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          },
+          {
+            "sheet_id": "order_lines",
+            "column_name": "gross_sales",
+            "semantic_name": "Gross Sales",
+            "description": "Inferred foreign_key (foreign_key_identifier) from value/distribution evidence.",
+            "business_role": "foreign_key",
+            "likely_data_type": "TEXT",
+            "semantic_type": "foreign_key_identifier",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "foreign_key_candidate",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "foreign_key:foreign_key_identifier",
+              "supporting_evidence": [
+                "cross_sheet_fk_candidate"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.82,
+              "alternative_interpretations": [
+                "primary_identifier"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          }
+        ],
+        "inference": {
+          "proposed_interpretation": "transactional | one row per (order_id, line_no)",
+          "supporting_evidence": [
+            "composite_candidate_key=['order_id', 'line_no'] (3/3 unique)",
+            "repeating_parent_identifiers=['order_id', 'line_no', 'gross_sales']"
+          ],
+          "contradicting_evidence": [],
+          "raw_llm_confidence": null,
+          "calibrated_confidence": 0.87,
+          "alternative_interpretations": [],
+          "safe_for_downstream": true,
+          "unresolved": false,
+          "abstention_reason": null
+        }
+      },
+      {
+        "sheet_id": "orders",
+        "sheet_name": "orders",
+        "business_purpose": "Transactional dataset 'orders' (one row per order_id).",
+        "business_domain": "general_operations",
+        "row_representation": "one row per order_id",
+        "table_kind": "transactional",
+        "contains_snapshots_or_history": true,
+        "primary_grain": {
+          "grain_description": "one row per order_id",
+          "key_columns": [
+            "order_id"
+          ],
+          "is_composite": false,
+          "supporting_evidence": [
+            "unique_non_null_candidate_key=order_id"
+          ],
+          "contradicting_evidence": [],
+          "confidence": 0.9
+        },
+        "alternative_grains": [],
+        "columns": [
+          {
+            "sheet_id": "orders",
+            "column_name": "order_id",
+            "semantic_name": "Order Id",
+            "description": "Inferred identifier (entity_identifier) from value/distribution evidence.",
+            "business_role": "identifier",
+            "likely_data_type": "TEXT",
+            "semantic_type": "entity_identifier",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "primary_candidate",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "identifier:entity_identifier",
+              "supporting_evidence": [
+                "unique_non_null_candidate_key"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.8,
+              "alternative_interpretations": [
+                "unique_attribute"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          },
+          {
+            "sheet_id": "orders",
+            "column_name": "customer_id",
+            "semantic_name": "Customer Id",
+            "description": "Inferred foreign_key (foreign_key_identifier) from value/distribution evidence.",
+            "business_role": "foreign_key",
+            "likely_data_type": "TEXT",
+            "semantic_type": "foreign_key_identifier",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "foreign_key_candidate",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "foreign_key:foreign_key_identifier",
+              "supporting_evidence": [
+                "cross_sheet_fk_candidate"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.78,
+              "alternative_interpretations": [
+                "primary_identifier"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          },
+          {
+            "sheet_id": "orders",
+            "column_name": "order_date",
+            "semantic_name": "Order Date",
+            "description": "Inferred timestamp (calendar_date_or_period) from value/distribution evidence.",
+            "business_role": "timestamp",
+            "likely_data_type": "DATE",
+            "semantic_type": "calendar_date_or_period",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "none",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "timestamp:calendar_date_or_period",
+              "supporting_evidence": [
+                "temporal_pattern_ratio=1.0"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.86,
+              "alternative_interpretations": [
+                "string_label"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          },
+          {
+            "sheet_id": "orders",
+            "column_name": "order_total",
+            "semantic_name": "Order Total",
+            "description": "Inferred measure (quantitative_measure) from value/distribution evidence.",
+            "business_role": "measure",
+            "likely_data_type": "NUMERIC",
+            "semantic_type": "quantitative_measure",
+            "unit": null,
+            "currency": null,
+            "is_nullable": false,
+            "is_business_critical": true,
+            "key_participation": "none",
+            "is_ambiguous": false,
+            "inference": {
+              "proposed_interpretation": "measure:quantitative_measure",
+              "supporting_evidence": [
+                "numeric_plain=1.0, range=[200.0, 300.0]"
+              ],
+              "contradicting_evidence": [],
+              "raw_llm_confidence": null,
+              "calibrated_confidence": 0.82,
+              "alternative_interpretations": [
+                "numeric_identifier_or_dimension"
+              ],
+              "safe_for_downstream": true,
+              "unresolved": false,
+              "abstention_reason": null
+            }
+          }
+        ],
+        "inference": {
+          "proposed_interpretation": "transactional | one row per order_id",
+          "supporting_evidence": [
+            "unique_non_null_candidate_key=order_id"
+          ],
+          "contradicting_evidence": [],
+          "raw_llm_confidence": null,
+          "calibrated_confidence": 0.9,
+          "alternative_interpretations": [],
+          "safe_for_downstream": true,
+          "unresolved": false,
+          "abstention_reason": null
+        }
+      }
+    ],
+    "cross_table_links": [
+      {
+        "source_sheet": "customers",
+        "source_column": "customer_id",
+        "target_sheet": "orders",
+        "target_column": "customer_id",
+        "link_kind": "foreign_key_reference",
+        "description": "customers.customer_id references orders.customer_id.",
+        "supporting_evidence": [
+          "overlap=1.0",
+          "target_is_candidate_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "high_bidirectional_overlap"
+        ],
+        "contradicting_evidence": [],
+        "confidence": 1.0
+      },
+      {
+        "source_sheet": "orders",
+        "source_column": "customer_id",
+        "target_sheet": "customers",
+        "target_column": "customer_id",
+        "link_kind": "foreign_key_reference",
+        "description": "orders.customer_id references customers.customer_id.",
+        "supporting_evidence": [
+          "overlap=1.0",
+          "target_is_candidate_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "high_bidirectional_overlap"
+        ],
+        "contradicting_evidence": [],
+        "confidence": 1.0
+      },
+      {
+        "source_sheet": "order_lines",
+        "source_column": "order_id",
+        "target_sheet": "orders",
+        "target_column": "order_id",
+        "link_kind": "foreign_key_reference",
+        "description": "order_lines.order_id references orders.order_id.",
+        "supporting_evidence": [
+          "overlap=1.0",
+          "target_is_candidate_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "many_to_one_cardinality",
+          "high_bidirectional_overlap"
+        ],
+        "contradicting_evidence": [],
+        "confidence": 1.0
+      },
+      {
+        "source_sheet": "order_lines",
+        "source_column": "gross_sales",
+        "target_sheet": "orders",
+        "target_column": "order_total",
+        "link_kind": "conflicting_interpretation",
+        "description": "Overlapping values but incompatible types/roles between order_lines.gross_sales and orders.order_total.",
+        "supporting_evidence": [
+          "overlap_ratio=0.5"
+        ],
+        "contradicting_evidence": [
+          "physical_type_compatible=True"
+        ],
+        "confidence": 0.75
+      },
+      {
+        "source_sheet": "orders",
+        "source_column": "order_total",
+        "target_sheet": "order_lines",
+        "target_column": "gross_sales",
+        "link_kind": "conflicting_interpretation",
+        "description": "Overlapping values but incompatible types/roles between orders.order_total and order_lines.gross_sales.",
+        "supporting_evidence": [
+          "overlap_ratio=0.5"
+        ],
+        "contradicting_evidence": [
+          "physical_type_compatible=True"
+        ],
+        "confidence": 0.75
+      },
+      {
+        "source_sheet": "order_lines",
+        "source_column": "order_id",
+        "target_sheet": "orders",
+        "target_column": "order_id",
+        "link_kind": "conflicting_interpretation",
+        "description": "Column 'order_id' has conflicting interpretations across 'order_lines' (foreign_key, unit=None, curr=None) and 'orders' (identifier, unit=None, curr=None).",
+        "supporting_evidence": [
+          "shared_column_name=order_id"
+        ],
+        "contradicting_evidence": [
+          "order_lines:foreign_key/None/None",
+          "orders:identifier/None/None"
+        ],
+        "confidence": 0.82
+      }
+    ],
+    "provenance": [
+      {
+        "target": "customers.customer_id",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.78,
+        "unresolved": false,
+        "evidence_used": [
+          "cross_sheet_fk_candidate"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.105442Z"
+      },
+      {
+        "target": "customers.customer_name",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.8,
+        "unresolved": false,
+        "evidence_used": [
+          "unique_non_null_candidate_key"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.105442Z"
+      },
+      {
+        "target": "customers.email",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.94,
+        "unresolved": false,
+        "evidence_used": [
+          "pii_category=email"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.105442Z"
+      },
+      {
+        "target": "customers",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.9,
+        "unresolved": false,
+        "evidence_used": [
+          "unique_non_null_candidate_key=customer_name"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.105442Z"
+      },
+      {
+        "target": "order_lines.order_id",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.82,
+        "unresolved": false,
+        "evidence_used": [
+          "cross_sheet_fk_candidate"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.105442Z"
+      },
+      {
+        "target": "order_lines.line_no",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.88,
+        "unresolved": false,
+        "evidence_used": [
+          "composite_key_participant"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.105442Z"
+      },
+      {
+        "target": "order_lines.qty",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.86,
+        "unresolved": false,
+        "evidence_used": [
+          "numeric_plain=1.0, range=[1.0, 4.0]"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.105442Z"
+      },
+      {
+        "target": "order_lines.unit_price",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.86,
+        "unresolved": false,
+        "evidence_used": [
+          "numeric_plain=1.0, range=[50.0, 100.0]"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.106430Z"
+      },
+      {
+        "target": "order_lines.gross_sales",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.82,
+        "unresolved": false,
+        "evidence_used": [
+          "cross_sheet_fk_candidate"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.106430Z"
+      },
+      {
+        "target": "order_lines",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.87,
+        "unresolved": false,
+        "evidence_used": [
+          "composite_candidate_key=['order_id', 'line_no'] (3/3 unique)",
+          "repeating_parent_identifiers=['order_id', 'line_no', 'gross_sales']"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.106430Z"
+      },
+      {
+        "target": "orders.order_id",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.8,
+        "unresolved": false,
+        "evidence_used": [
+          "unique_non_null_candidate_key"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.106430Z"
+      },
+      {
+        "target": "orders.customer_id",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.78,
+        "unresolved": false,
+        "evidence_used": [
+          "cross_sheet_fk_candidate"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.106430Z"
+      },
+      {
+        "target": "orders.order_date",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.86,
+        "unresolved": false,
+        "evidence_used": [
+          "temporal_pattern_ratio=1.0"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.106430Z"
+      },
+      {
+        "target": "orders.order_total",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.82,
+        "unresolved": false,
+        "evidence_used": [
+          "numeric_plain=1.0, range=[200.0, 300.0]"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.106430Z"
+      },
+      {
+        "target": "orders",
+        "decision_source": "evidence_calibrated",
+        "calibrated_confidence": 0.9,
+        "unresolved": false,
+        "evidence_used": [
+          "unique_non_null_candidate_key=order_id"
+        ],
+        "contradictions_noted": [],
+        "timestamp": "2026-12-16T13:12:34.106430Z"
+      }
+    ]
+  },
+  "relationship_graph": {
+    "graph_version": "2.2",
+    "semantic_version": "2.1",
+    "created_at": "2026-12-16T13:12:34.108820Z",
+    "nodes": [
+      {
+        "sheet_id": "customers",
+        "sheet_name": "customers",
+        "business_domain": "general_operations",
+        "business_purpose": "Transactional dataset 'customers' (one row per customer_name).",
+        "table_kind": "transactional",
+        "grain_description": "one row per customer_name",
+        "resolved_key": {
+          "sheet_id": "customers",
+          "primary_key_columns": [
+            "customer_name"
+          ],
+          "is_composite": false,
+          "is_surrogate_needed": false,
+          "uniqueness_verified": true,
+          "null_free": true,
+          "supporting_evidence": [
+            "unique_non_null_candidate_key=customer_name"
+          ],
+          "contradicting_evidence": [],
+          "confidence": 0.9
+        },
+        "is_bridge_table": false,
+        "aggregation_warning": null
+      },
+      {
+        "sheet_id": "order_lines",
+        "sheet_name": "order_lines",
+        "business_domain": "general_operations",
+        "business_purpose": "Transactional dataset 'order_lines' (one row per (order_id, line_no)).",
+        "table_kind": "transactional",
+        "grain_description": "one row per (order_id, line_no)",
+        "resolved_key": {
+          "sheet_id": "order_lines",
+          "primary_key_columns": [
+            "order_id",
+            "line_no"
+          ],
+          "is_composite": true,
+          "is_surrogate_needed": false,
+          "uniqueness_verified": true,
+          "null_free": true,
+          "supporting_evidence": [
+            "composite_candidate_key=['order_id', 'line_no'] (3/3 unique)",
+            "repeating_parent_identifiers=['order_id', 'line_no', 'gross_sales']"
+          ],
+          "contradicting_evidence": [],
+          "confidence": 0.87
+        },
+        "is_bridge_table": false,
+        "aggregation_warning": null
+      },
+      {
+        "sheet_id": "orders",
+        "sheet_name": "orders",
+        "business_domain": "general_operations",
+        "business_purpose": "Transactional dataset 'orders' (one row per order_id).",
+        "table_kind": "transactional",
+        "grain_description": "one row per order_id",
+        "resolved_key": {
+          "sheet_id": "orders",
+          "primary_key_columns": [
+            "order_id"
+          ],
+          "is_composite": false,
+          "is_surrogate_needed": false,
+          "uniqueness_verified": true,
+          "null_free": true,
+          "supporting_evidence": [
+            "unique_non_null_candidate_key=order_id"
+          ],
+          "contradicting_evidence": [],
+          "confidence": 0.9
+        },
+        "is_bridge_table": false,
+        "aggregation_warning": null
+      }
+    ],
+    "edges": [
+      {
+        "edge_id": "edge_a941676a25ec",
+        "source_sheet": "customers",
+        "source_columns": [
+          "customer_id"
+        ],
+        "target_sheet": "orders",
+        "target_columns": [
+          "customer_id"
+        ],
+        "relationship_type": "foreign_key",
+        "cardinality": "one_to_one",
+        "evidence": [
+          "overlap_ratio=1.0",
+          "target_is_unique=True",
+          "semantic_roles=foreign_key->foreign_key",
+          "target_is_candidate_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "high_bidirectional_overlap"
+        ],
+        "confidence": 0.98,
+        "validation_status": "validated",
+        "safe_for_downstream": true,
+        "double_counting_risk": false
+      },
+      {
+        "edge_id": "edge_c4e2b6e410a7",
+        "source_sheet": "orders",
+        "source_columns": [
+          "customer_id"
+        ],
+        "target_sheet": "customers",
+        "target_columns": [
+          "customer_id"
+        ],
+        "relationship_type": "foreign_key",
+        "cardinality": "one_to_one",
+        "evidence": [
+          "overlap_ratio=1.0",
+          "target_is_unique=True",
+          "semantic_roles=foreign_key->foreign_key",
+          "target_is_candidate_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "high_bidirectional_overlap",
+          "declared_sql_foreign_key"
+        ],
+        "confidence": 0.99,
+        "validation_status": "validated",
+        "safe_for_downstream": true,
+        "double_counting_risk": false
+      },
+      {
+        "edge_id": "edge_e2b36537a79d",
+        "source_sheet": "order_lines",
+        "source_columns": [
+          "order_id"
+        ],
+        "target_sheet": "orders",
+        "target_columns": [
+          "order_id"
+        ],
+        "relationship_type": "foreign_key",
+        "cardinality": "many_to_one",
+        "evidence": [
+          "overlap_ratio=1.0",
+          "target_is_unique=True",
+          "semantic_roles=foreign_key->identifier",
+          "target_is_candidate_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "many_to_one_cardinality",
+          "high_bidirectional_overlap",
+          "declared_sql_foreign_key"
+        ],
+        "confidence": 0.99,
+        "validation_status": "validated",
+        "safe_for_downstream": true,
+        "double_counting_risk": false
+      },
+      {
+        "edge_id": "edge_0ecfdeae8460",
+        "source_sheet": "orders",
+        "source_columns": [
+          "order_id"
+        ],
+        "target_sheet": "order_lines",
+        "target_columns": [
+          "order_id"
+        ],
+        "relationship_type": "speculative",
+        "cardinality": "one_to_many",
+        "evidence": [
+          "overlap_ratio=1.0",
+          "target_is_unique=False",
+          "semantic_roles=identifier->foreign_key",
+          "zero_nulls_in_target",
+          "physical_types_compatible",
+          "high_bidirectional_overlap"
+        ],
+        "confidence": 0.49,
+        "validation_status": "speculative",
+        "safe_for_downstream": false,
+        "double_counting_risk": false
+      }
+    ],
+    "bridge_tables": [],
+    "entity_matches": [],
+    "entity_resolution_coverage": {
+      "rows_per_sheet_limit": 250,
+      "max_matches_limit": 50,
+      "sheets_truncated": [],
+      "matches_truncated": false
+    },
+    "double_counting_risks": []
+  },
+  "business_rules_and_metrics": {
+    "version": "2.3",
+    "created_at": "2026-12-16T13:12:34.109820Z",
+    "discovered_rules": [],
+    "metrics": [
+      {
+        "sheet_id": "order_lines",
+        "column_name": "qty",
+        "semantic_name": "Qty",
+        "additivity": "additive",
+        "valid_aggregations": [
+          "SUM",
+          "AVG",
+          "MIN",
+          "MAX",
+          "COUNT"
+        ],
+        "default_formula": "SUM(qty)",
+        "unit": null,
+        "currency": null,
+        "is_uncertain": false,
+        "uncertainty_reason": null,
+        "evidence": [
+          "table_kind=transactional",
+          "semantic_type=quantitative_measure",
+          "additive_measure_in_transactional_or_aggregate_table"
+        ]
+      },
+      {
+        "sheet_id": "order_lines",
+        "column_name": "unit_price",
+        "semantic_name": "Unit Price",
+        "additivity": "additive",
+        "valid_aggregations": [
+          "SUM",
+          "AVG",
+          "MIN",
+          "MAX",
+          "COUNT"
+        ],
+        "default_formula": "SUM(unit_price)",
+        "unit": null,
+        "currency": null,
+        "is_uncertain": false,
+        "uncertainty_reason": null,
+        "evidence": [
+          "table_kind=transactional",
+          "semantic_type=quantitative_measure",
+          "additive_measure_in_transactional_or_aggregate_table"
+        ]
+      },
+      {
+        "sheet_id": "orders",
+        "column_name": "order_total",
+        "semantic_name": "Order Total",
+        "additivity": "additive",
+        "valid_aggregations": [
+          "SUM",
+          "AVG",
+          "MIN",
+          "MAX",
+          "COUNT"
+        ],
+        "default_formula": "SUM(order_total)",
+        "unit": null,
+        "currency": null,
+        "is_uncertain": false,
+        "uncertainty_reason": null,
+        "evidence": [
+          "table_kind=transactional",
+          "semantic_type=quantitative_measure",
+          "additive_measure_in_transactional_or_aggregate_table"
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  "warnings": []
+}

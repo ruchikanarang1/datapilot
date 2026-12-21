@@ -33,6 +33,7 @@ _critic_llm = llm.with_structured_output(CriticVerdict)
 class IngestionState(TypedDict):
     dataset_slug: str
     sheet_profiles: list[dict[str, Any]]
+    intelligence_context: dict[str, Any] | None
     classification: dict[str, Any] | None
     blueprint: dict[str, Any] | None
     critic_verdict: dict[str, Any] | None
@@ -58,8 +59,17 @@ async def sheet_classifier_node(state: IngestionState) -> dict[str, Any]:
          and `is_required` (True for keys, core timestamps, and core measures).
     """
 
+    intel = state.get("intelligence_context") or {}
+    intel_summary = {
+        "table_kinds": intel.get("table_kinds", {}),
+        "table_grains": intel.get("table_grains", {}),
+        "unvalidated_tables": intel.get("unvalidated_tables", []),
+    }
     human_prompt = f"""
     DATASET SLUG: {state['dataset_slug']}
+
+    UPSTREAM SEMANTIC INTELLIGENCE (authoritative for validated tables):
+    {json.dumps(intel_summary, indent=2)}
 
     ZERO-PII SHEET PROFILES:
     {json.dumps(state['sheet_profiles'], indent=2)}

@@ -1,0 +1,20 @@
+;; DataPilot TallyPrime voucher change collection
+;; Load this TDL in TallyPrime before running scripts/tally_connector.py.
+;; Validate the custom static variable/filter with the installed TallyPrime release.
+
+[System: Variable]
+    SVFromAlterID : Number
+
+[System: Formula]
+    DPAlterIDChanged : $$Number:$AlterID > ##SVFromAlterID
+
+[Collection: DataPilotChangedVouchers]
+    Type       : Voucher
+    Fetch      : GUID, AlterID, MasterID, Date, VoucherTypeName, VoucherNumber
+    Fetch      : PartyLedgerName, Narration, Amount, IsCancelled, IsOptional
+    Fetch      : AllLedgerEntries.*, AllInventoryEntries.*
+    Filter     : DPAlterIDChanged
+    Belongs To : Yes
+
+;; Initial slice exports vouchers only. Masters and deletion reconciliation
+;; are separate follow-up work before production readiness.

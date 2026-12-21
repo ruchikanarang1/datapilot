@@ -181,14 +181,26 @@ def execute_cleaning_plan(
             cleaned_vals, extra_units, events, review_flags = default_operator_registry.execute_column(
                 op_name, raw_vals, params, extra_inputs=extra_inputs
             )
+            sev_col = sev_cols.get(col_name)
+            col_is_pii = bool(sev_col and sev_col.is_pii) or (
+                dec is not None and dec.semantic_role == SemanticRole.PII
+            )
+            pii_tag = (
+                f"[REDACTED:{sev_col.pii_category.value.upper()}]"
+                if sev_col and sev_col.is_pii
+                else "[REDACTED:PII]"
+            )
             for r_idx, rv, new_val, status, rule in events:
+                safe_raw = pii_tag if col_is_pii else (_scrub_inline_pii(str(rv))[0] if isinstance(rv, str) else rv)
+                safe_new = pii_tag if col_is_pii else (_scrub_inline_pii(str(new_val))[0] if isinstance(new_val, str) else new_val)
                 provenance.record(
                     column=col_name,
                     row_index=r_idx,
-                    raw_value=rv,
-                    cleaned_value=new_val,
+                    raw_value=safe_raw,
+                    cleaned_value=safe_new,
                     status=status,
                     rule=rule,
+                    sheet_name=sheet.sheet_name,
                 )
 
             cleaned_cols[col_name] = cleaned_vals
@@ -308,6 +320,7 @@ def execute_cleaning_plan(
                 functional_dependencies=fds,
                 warnings=warnings,
                 provenance_summary=provenance.summary(),
+                provenance_records=[r.model_dump(mode="json") for r in provenance.records],
             )
         )
 

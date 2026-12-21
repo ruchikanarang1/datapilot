@@ -10,7 +10,7 @@ from typing import Any, Callable, Coroutine
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from app.core.config import settings
-from app.services.copilot.telemetry import configure_telemetry, get_langfuse_callbacks
+from app.services.copilot.telemetry import configure_telemetry
 
 
 class RateLimitExceeded(RuntimeError):
@@ -81,25 +81,33 @@ class ModelGateway:
     """Routes between Light and Heavy LLMs with timeout, exponential backoff retry, rate limit, and circuit breaker."""
 
     def __init__(self) -> None:
+        from app.services.llm import build_chat_llm
+
         configure_telemetry()
         self.light_model_name = settings.GEMINI_MODEL
-        self.heavy_model_name = getattr(settings, "HEAVY_GEMINI_MODEL", settings.GEMINI_MODEL)
-        callbacks = get_langfuse_callbacks()
-        self.light_llm = ChatGoogleGenerativeAI(
-            model=self.light_model_name,
-            google_api_key=settings.GOOGLE_API_KEY,
-            temperature=0,
-            callbacks=callbacks or None,
-        )
+        self.heavy_model_name = settings.HEAVY_GEMINI_MODEL
+        self.light_llm = build_chat_llm(self.light_model_name)
         self.heavy_llm = (
             self.light_llm
             if self.heavy_model_name == self.light_model_name
-            else ChatGoogleGenerativeAI(
-                model=self.heavy_model_name,
-                google_api_key=settings.GOOGLE_API_KEY,
-                temperature=0,
-                callbacks=callbacks or None,
-            )
+            else build_chat_llm(self.heavy_model_name)
+        )
+        self._use_vertex = settings.USE_VERTEX_AI or (
+            bool(settings.GOOGLE_CLOUD_PROJECT) and not settings.GOOGLE_API_KEY
+        )
+        self._has_global_fallback = (
+            self._use_vertex
+            and settings.GOOGLE_CLOUD_LOCATION != settings.GOOGLE_CLOUD_FALLBACK_LOCATION
+        )
+        self.light_global_llm = (
+            build_chat_llm(self.light_model_name, location=settings.GOOGLE_CLOUD_FALLBACK_LOCATION)
+            if self._has_global_fallback
+            else None
+        )
+        self.heavy_global_llm = (
+            build_chat_llm(self.heavy_model_name, location=settings.GOOGLE_CLOUD_FALLBACK_LOCATION)
+            if self._has_global_fallback
+            else None
         )
         self.rate_limiter = SlidingWindowRateLimiter(max_requests=30, window_seconds=60.0)
         self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_seconds=30.0)
@@ -127,6 +135,10 @@ class ModelGateway:
             if tier == "heavy" and self.heavy_model_name != self.light_model_name
             else [(self.light_model_name, self.light_llm)]
         )
+        if self.heavy_global_llm is not None and tier == "heavy":
+            models_to_try.append((f"{self.heavy_model_name}@global", self.heavy_global_llm))
+        if self.light_global_llm is not None:
+            models_to_try.append((f"{self.light_model_name}@global", self.light_global_llm))
 
         last_exc: Exception | None = None
         for model_name, client in models_to_try:

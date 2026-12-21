@@ -1,0 +1,13 @@
+{
+  "dataset_slug": "api_hitl_test",
+  "updated_at": "2026-12-16T12:36:59.518444Z",
+  "currency_aliases": {
+    "Rs": "INR"
+  },
+  "confirmed_grains": {},
+  "approved_fks": [],
+  "rejected_fks": [],
+  "approved_entity_aliases": {},
+  "rejected_entity_pairs": [],
+  "confirmed_column_roles": {}
+}

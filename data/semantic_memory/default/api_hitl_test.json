@@ -1,0 +1,21 @@
+{
+  "workspace_id": "default",
+  "dataset_slug": "api_hitl_test",
+  "updated_at": "2026-12-16T13:12:41.923678Z",
+  "schema_fingerprints": {},
+  "currency_aliases": {
+    "*.*:Rs": {
+      "observed_symbol": "Rs",
+      "canonical_iso": "INR",
+      "sheet_name": null,
+      "column_name": null,
+      "confirmed_at": "2026-12-16T13:12:41.923678Z"
+    }
+  },
+  "confirmed_grains": {},
+  "approved_fks": [],
+  "rejected_fks": [],
+  "approved_entity_pairs": {},
+  "rejected_entity_pairs": {},
+  "confirmed_column_roles": {}
+}

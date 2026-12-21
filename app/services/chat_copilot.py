@@ -373,7 +373,12 @@ async def handle_copilot_chat(
     if action.sql_query:
         try:
             safe_sql = validate_generated_sql_output(action.sql_query, dialect)
-            _, rows = await _run_select(safe_sql or action.sql_query, engine=engine, dialect=dialect)
+            _, rows = await _run_select(
+                safe_sql or action.sql_query,
+                engine=engine,
+                dialect=dialect,
+                target_schema=target_schema,
+            )
             ans, _ = await model_gateway.invoke_with_resilience(
                 lambda client: client.ainvoke(
                     [

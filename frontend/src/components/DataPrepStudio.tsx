@@ -80,7 +80,7 @@ export function DataPrepStudio({
     e.preventDefault();
     setDragActive(false);
     const dropped = Array.from(e.dataTransfer.files).filter((f) =>
-      /\.(xlsx|xlsm|csv|tsv)$/i.test(f.name)
+      /\.(xlsx|xlsm|csv|tsv|xml)$/i.test(f.name)
     );
     if (dropped.length > 0) {
       setSelectedFiles((prev) => [...prev, ...dropped]);
@@ -129,9 +129,9 @@ export function DataPrepStudio({
       <div className="card-surface">
         <div className="section-head">
           <div>
-            <h3 style={{ margin: 0 }}>Ingest &amp; Clean Any Spreadsheet or Cloud File</h3>
+            <h3 style={{ margin: 0 }}>Ingest &amp; Clean Business Data</h3>
             <p style={{ margin: "4px 0 0", color: "var(--text-secondary)", fontSize: "0.86rem" }}>
-              Drop Excel/CSV files or import Google Sheets &amp; Google Drive links. Watch every
+              Drop Excel, CSV or Tally XML exports in one batch, or import Google Sheets &amp; Drive links. Watch every
               column, type inference, PII mask, and new table stream live.
             </p>
           </div>
@@ -192,7 +192,7 @@ export function DataPrepStudio({
 
             {sourceMode === "file" ? (
               <div>
-                <label className="field-label">Upload Files (.xlsx, .xlsm, .csv, .tsv)</label>
+                <label className="field-label">Upload Files (.xlsx, .xlsm, .csv, .tsv, .xml)</label>
                 <label
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -216,13 +216,13 @@ export function DataPrepStudio({
                 >
                   <UploadCloud size={20} color="var(--accent)" />
                   <span>
-                    Drag &amp; drop Excel/CSV files here, or{" "}
+                    Drag &amp; drop Excel, CSV or Tally XML files here, or{" "}
                     <strong style={{ color: "var(--accent)" }}>browse</strong>
                   </span>
                   <input
                     type="file"
                     multiple
-                    accept=".xlsx,.xlsm,.csv,.tsv"
+                    accept=".xlsx,.xlsm,.csv,.tsv,.xml"
                     style={{ display: "none" }}
                     onChange={(e) =>
                       setSelectedFiles((prev) => [

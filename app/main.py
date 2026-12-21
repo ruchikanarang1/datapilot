@@ -14,12 +14,17 @@ from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.connections import router as connections_router
 from app.api.dashboards import router as dashboards_router
+from app.api.google_drive import router as google_drive_router
 from app.api.ingestion import router as ingestion_router
+from app.api.tally import router as tally_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.db.engine import app_engine as engine
 from app.db.engine import analytics_engine, analytics_reader_engine
 from app.services.connections import connection_registry
+from app.services.integrations.google_drive_store import google_drive_store
+from app.services.integrations.google_drive_sync import google_drive_sync_worker
+from app.services.tally_sync import initialize_tally_sync_store
 from app.services.copilot.telemetry import configure_telemetry, flush_langfuse
 
 
@@ -42,7 +47,22 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         logger.warning("default_database_unavailable_at_startup", error=str(exc))
 
+    try:
+        await initialize_tally_sync_store()
+        logger.info("tally_sync_store_ready")
+    except Exception as exc:
+        logger.warning("tally_sync_store_initialization_failed", error=str(exc))
+
+    try:
+        recovered = await google_drive_store.recover_stuck_syncing()
+        google_drive_sync_worker.start()
+        logger.info("google_drive_sync_worker_started", recovered_stuck=recovered)
+    except Exception as exc:
+        logger.warning("google_drive_sync_worker_start_failed", error=str(exc))
+
     yield
+
+    await google_drive_sync_worker.stop()
 
     await engine.dispose()
     await analytics_engine.dispose()
@@ -75,7 +95,9 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(connections_router)
+app.include_router(google_drive_router)
 app.include_router(ingestion_router)
+app.include_router(tally_router)
 app.include_router(dashboards_router)
 
 

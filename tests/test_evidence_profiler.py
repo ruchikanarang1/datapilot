@@ -209,9 +209,14 @@ def test_operator_registry_strict_validation_and_abstention():
             ),
         ],
     )
-    errors = default_operator_registry.validate_plan(bad_plan, evidence)
+    errors = default_operator_registry.validate_plan(bad_plan, evidence, require_complete_coverage=False)
     assert any("Invalid parameters" in e for e in errors)
     assert any("does not support semantic role" in e for e in errors)
+
+    # Complete coverage enforcement: missing columns and missing table_decision must fail by default
+    coverage_errors = default_operator_registry.validate_plan(bad_plan, evidence)
+    assert any("Missing column_decision for 's1.notes'" in e for e in coverage_errors)
+    assert any("Missing table_decision for sheet 's1'" in e for e in coverage_errors)
 
     # Explicit abstention with selected_operator=None and SemanticRole.UNKNOWN is valid
     abstain_plan = CleaningPlan(
@@ -229,7 +234,7 @@ def test_operator_registry_strict_validation_and_abstention():
             )
         ],
     )
-    assert default_operator_registry.validate_plan(abstain_plan, evidence) == []
+    assert default_operator_registry.validate_plan(abstain_plan, evidence, require_complete_coverage=False) == []
 
 
 def _sheet(sheet_id: str, sheet_name: str, headers: list[str], rows: list[list[object]]) -> ParsedSheet:
@@ -348,7 +353,7 @@ def test_operator_registry_runtime_execution_and_plan_references():
             )
         ],
     )
-    errs = default_operator_registry.validate_plan(bad_ref_plan, evidence)
+    errs = default_operator_registry.validate_plan(bad_ref_plan, evidence, require_complete_coverage=False)
     assert any("profile_version" in e for e in errs)
     assert any("Business key column 'nonexistent_col'" in e for e in errs)
     assert any("Unknown source_column 'missing_src'" in e for e in errs)
@@ -382,5 +387,6 @@ def test_order_lines_composite_key_and_provenance_execution():
     )
     assert "ol" in dfs
     assert profiles[0].provenance_summary["total_transformations"] > 0
+    assert len(profiles[0].provenance_records) > 0
     assert not any("conflicting duplicate business key" in w for w in profiles[0].warnings)
     assert col_types["ol"]["active_flag"] == "BOOLEAN"

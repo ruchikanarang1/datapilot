@@ -49,10 +49,23 @@ def detect_pii_category(
 
     for category, pattern in _VALUE_PATTERNS:
         matches = sum(1 for val in non_empty if pattern.match(val))
-        if matches / len(non_empty) >= 0.6:
+        if matches == 0:
+            continue
+        if category in (PIICategory.SSN, PIICategory.CREDIT_CARD, PIICategory.IBAN):
+            return category
+        if matches / len(non_empty) >= 0.25:
             return category
 
     return PIICategory.NONE
+
+
+_INLINE_REDACT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("[REDACTED:EMAIL]", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    ("[REDACTED:SSN]", re.compile(r"\b\d{3}-\d{2}-\d{4}\b")),
+    ("[REDACTED:CARD]", re.compile(r"\b(?:\d[ -]*?){13,19}\b")),
+    ("[REDACTED:PHONE]", re.compile(r"(?<!\w)(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\w)")),
+    ("[REDACTED:SECRET]", re.compile(r"\b(?:sk-[A-Za-z0-9]{16,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b")),
+]
 
 
 def redact_samples(
@@ -61,7 +74,7 @@ def redact_samples(
     *,
     limit: int = 5,
 ) -> list[str]:
-    """Return LLM-safe sample values (fully masked if PII)."""
+    """Return LLM-safe sample values (fully masked if PII, inline-scrubbed before truncation otherwise)."""
     if pii_category != PIICategory.NONE:
         return [f"[REDACTED:{pii_category.value.upper()}]"]
 
@@ -72,6 +85,8 @@ def redact_samples(
         text = str(val).strip()
         if not text:
             continue
+        for tok, pat in _INLINE_REDACT_PATTERNS:
+            text = pat.sub(tok, text)
         if len(text) > 64:
             text = text[:61] + "..."
         if text not in seen:

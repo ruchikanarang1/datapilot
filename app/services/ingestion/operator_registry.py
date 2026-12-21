@@ -175,6 +175,8 @@ class OperatorRegistry:
         self,
         plan: CleaningPlan,
         evidence: BatchEvidenceProfile,
+        *,
+        require_complete_coverage: bool = True,
     ) -> list[str]:
         """Validate complete CleaningPlan invocations against schemas, roles, handlers, and conflicts."""
         errors: list[str] = []
@@ -293,6 +295,16 @@ class OperatorRegistry:
                     errors.append(
                         f"Unknown column '{col}' on sheet '{req.sheet_id}' in investigation_request."
                     )
+
+        # Enforce complete column & table coverage when finalizing a plan
+        if require_complete_coverage and not plan.investigation_requests:
+            expected_cols = {
+                (sid, cname) for sid, cols in sheet_cols.items() for cname in cols
+            }
+            for sid, cname in sorted(expected_cols - seen_col_decisions):
+                errors.append(f"Missing column_decision for '{sid}.{cname}'.")
+            for sid in sorted(set(sheet_cols.keys()) - seen_tables):
+                errors.append(f"Missing table_decision for sheet '{sid}'.")
 
         return errors
 

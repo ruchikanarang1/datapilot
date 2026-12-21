@@ -8,6 +8,10 @@ from app.schemas.connection import (
     ConnectionTestResult,
 )
 from app.services.connections import connection_registry
+from app.services.connections.intelligence import (
+    analyze_connection_intelligence,
+    connection_intelligence_store,
+)
 from app.services.schema_inspector import inspect_database
 
 router = APIRouter(prefix="/connections", tags=["Connections"])
@@ -54,6 +58,51 @@ async def get_connection_schema(connection_id: str):
         }
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/{connection_id}/analyze")
+async def analyze_connection(
+    connection_id: str,
+    target_schema: str | None = None,
+    workspace_id: str = "default",
+    sample_limit: int = 250,
+    use_llm: bool = False,
+):
+    """Run Phases 2.1-2.5 read-only semantic intelligence on an external SQL connection."""
+    try:
+        bundle = await analyze_connection_intelligence(
+            connection_id,
+            target_schema=target_schema,
+            workspace_id=workspace_id,
+            sample_limit=sample_limit,
+            use_llm=use_llm,
+        )
+        return {
+            "connection_id": bundle.connection_id,
+            "dialect": bundle.dialect,
+            "target_schema": bundle.target_schema,
+            "tables_sampled": bundle.tables_sampled,
+            "edges": len(bundle.relationship_graph.edges),
+            "metrics": len(bundle.business_rules_and_metrics.metrics),
+            "warnings": bundle.warnings,
+            "bundle": bundle,
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/{connection_id}/intelligence")
+async def get_connection_intelligence(connection_id: str, workspace_id: str = "default"):
+    """Retrieve persisted Phases 2.1-2.5 semantic intelligence for an external SQL connection."""
+    bundle = await connection_intelligence_store.load(connection_id, workspace_id=workspace_id)
+    if bundle is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No semantic intelligence analyzed yet for connection '{connection_id}'. Call POST /connections/{connection_id}/analyze first.",
+        )
+    return bundle
 
 
 @router.delete("/{connection_id}")

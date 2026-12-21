@@ -13,7 +13,16 @@ from openpyxl import Workbook
 from pydantic import BaseModel
 
 from app.schemas.ingestion import ETLJobStatus, ETLReport
+from app.schemas.semantic_memory import PendingReviewQueue, ReviewResolutionRequest
 from app.services.ingestion import job_store, resume_ingestion_pipeline, run_ingestion_pipeline
+from app.services.ingestion.semantic_evaluator import (
+    SemanticQualityReport,
+    evaluate_etl_semantic_quality,
+)
+from app.services.ingestion.semantic_memory import (
+    build_pending_review_queue,
+    resolve_review_item,
+)
 
 router = APIRouter(prefix="/ingestion", tags=["Ingestion"])
 
@@ -238,3 +247,54 @@ async def download_cleaned_dataset(job_id: str, fmt: str):
         )
 
     raise HTTPException(status_code=400, detail="Unsupported format. Use: excel or csv.")
+
+
+async def _get_report_or_404(job_id: str) -> ETLReport:
+    report = job_store.get(job_id)
+    if report is None:
+        await job_store.load_persisted_jobs()
+        report = job_store.get(job_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail=f"Unknown job_id: {job_id}")
+    return report
+
+
+@router.get("/jobs/{job_id}/reviews", response_model=PendingReviewQueue)
+async def get_pending_reviews(job_id: str):
+    """Return all unresolved grains, speculative FKs, entity matches, and ambiguous columns."""
+    report = await _get_report_or_404(job_id)
+    return build_pending_review_queue(report)
+
+
+@router.post("/jobs/{job_id}/reviews/{item_id}")
+async def submit_review_resolution(
+    job_id: str,
+    item_id: str,
+    payload: ReviewResolutionRequest,
+    workspace_id: str = "default",
+):
+    """Confirm or reject a pending review item and persist to workspace SemanticMemory."""
+    report = await _get_report_or_404(job_id)
+    try:
+        memory, persistence = await resolve_review_item(
+            report, item_id, payload, workspace_id=workspace_id
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    await job_store.persist(report)
+    return {
+        "memory": memory.model_dump(mode="json"),
+        "persistence": persistence.model_dump(mode="json"),
+        "remaining_queue": build_pending_review_queue(report).model_dump(mode="json"),
+    }
+
+
+@router.get("/jobs/{job_id}/semantic-quality", response_model=SemanticQualityReport)
+async def get_semantic_quality(job_id: str):
+    """Return Phase 2.6 semantic quality score, readiness verdict, and governance recommendations."""
+    report = await _get_report_or_404(job_id)
+    return evaluate_etl_semantic_quality(report)
